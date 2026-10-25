@@ -12,20 +12,18 @@ import fcntl
 import json
 import os
 import time
-import urllib.parse
-import urllib.request
+import logging
 
 try:
     import Adafruit_DHT
 except ImportError:
     Adafruit_DHT = None  # library missing: show "Sensor error" instead of a blank screen
 
-from . import netctl, runtime_state, settings
+from . import geocode, netctl, runtime_state, settings, weather as weather_source
 from .waveshare_epaper import (FONT_SIZE_32, FONT_SIZE_48, FONT_SIZE_64, MEM_FLASH, MEM_SD,
                                ROTATION_180, Screen)
 
 CACHE_DIR = '/var/lib/epaper_clock'
-WEATHER_URL = 'https://api.openweathermap.org/data/2.5/weather'
 
 SCREEN_WIDTH = 800
 SCREEN_HEIGHT = 600
@@ -36,21 +34,7 @@ MESSAGE_X = 410
 MESSAGE_Y = 330
 MESSAGE_WIDTH = 380
 
-#############################################
-# Icon numbers - file name - description
-# 01  CLRSKY  clear sky
-# 02  FWCLDS  few clouds
-# 03  SCTCLDS scattered clouds
-# 04  BRKCLD  broken clouds
-# 09  SHWR    shower rain
-# 10  RAIN    rain
-# 11  THNDR   thunderstorm
-# 13  SNOW    snow
-# 50  MIST    mist
-# OpenWeatherMap appends 'd' (day) or 'n' (night); both use the same bitmap.
-#############################################
-ICON_BITMAPS = {'01': 'CLRSKY.BMP', '02': 'FWCLDS.BMP', '03': 'SCTCLDS.BMP', '04': 'BRKCLD.BMP',
-                '09': 'SHWR.BMP', '10': 'RAIN.BMP', '11': 'THNDR.BMP', '13': 'SNOW.BMP', '50': 'MIST.BMP'}
+ICON_BITMAPS = weather_source.ICON_BITMAPS
 
 # Each compass point covers 45 degrees, centred on its heading (N = 337.5 to 22.5)
 COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
@@ -62,53 +46,36 @@ def cache_file():
     return os.path.join(CACHE_DIR, 'last_weather.json')
 
 
-def load_api_key(cfg):
-    # The OWM_API_KEY environment variable wins over the saved setting
-    return os.environ.get('OWM_API_KEY') or cfg['owm_api_key']
-
-
 def wind_direction(degrees):
     return COMPASS_POINTS[int(((degrees % 360) + 22.5) // 45) % 8]
 
 
 def fetch_weather(cfg):
-    if not cfg['zip']:
-        raise ValueError('No zip code set. Open the settings page.')
-    api_key = load_api_key(cfg)
-    if not api_key:
-        raise ValueError('No OpenWeatherMap API key. Open the settings page.')
-
-    query = urllib.parse.urlencode({'zip': cfg['zip'] + ',us', 'units': cfg['units'],
-                                    'appid': api_key})
-    with urllib.request.urlopen(WEATHER_URL + '?' + query, timeout=15) as response:
-        wdata = json.load(response)
-    try:
-        return {
-            'temp': round(wdata['main']['temp']),
-            'humidity': wdata['main']['humidity'],
-            'description': wdata['weather'][0]['description'],
-            'icon': wdata['weather'][0]['icon'],
-            'wind_speed': round(wdata['wind']['speed']),
-            # OpenWeatherMap leaves out the wind direction when the air is calm
-            'wind_deg': wdata['wind'].get('deg'),
-            'units': cfg['units'],
-        }
-    except (KeyError, IndexError, TypeError):
-        raise ValueError('Unexpected weather data!')
+    if cfg['latitude'] is None or cfg['longitude'] is None:
+        raise ValueError('Choose your town in Settings.')
+    return weather_source.fetch_current_and_daily(cfg['latitude'], cfg['longitude'], cfg['units'])
 
 
-def save_cache(weather):
+def save_cache(weather, cfg):
     os.makedirs(CACHE_DIR, exist_ok=True)
     with open(cache_file(), 'w') as out_file:
-        json.dump({'fetched': time.time(), 'weather': weather}, out_file)
+        json.dump({'fetched': time.time(), 'weather': weather,
+                   'location': [cfg['latitude'], cfg['longitude']]}, out_file)
 
 
-def load_cache(units):
-    # Returns (weather, fetched_timestamp), or (None, None) if there is no usable cache
+def load_cache(cfg):
     try:
         with open(cache_file(), 'r') as in_file:
             cached = json.load(in_file)
-        if cached['weather']['units'] == units:
+        if not isinstance(cached, dict) or not isinstance(cached.get('weather'), dict):
+            return None, None
+        if not all(key in cached['weather'] for key in
+                   ('temp', 'humidity', 'description', 'icon', 'wind_speed', 'wind_deg', 'units')):
+            return None, None
+        location = cached.get('location')
+        legacy = location is None and cfg['latitude'] is None and bool(cfg.get('city'))
+        if (legacy or location == [cfg['latitude'], cfg['longitude']]) and \
+                cached['weather']['units'] == cfg['units']:
             return cached['weather'], cached['fetched']
     except (OSError, ValueError, KeyError, TypeError):
         pass
@@ -116,17 +83,44 @@ def load_cache(units):
 
 
 def get_weather(cfg, online):
-    # Returns (weather, stale_since, error). stale_since is set when showing cached data.
+    error = ''
+    old_cfg = dict(cfg)
+    migrated = False
     if online:
         try:
+            if cfg['location_migration'] == 'pending':
+                place = geocode.resolve_legacy(cfg['city'], cfg.get('zip', ''))
+                if place:
+                    cfg.update(settings.apply_location(place, netctl, expected=cfg))
+                    migrated = (cfg['latitude'], cfg['longitude']) == (place['lat'], place['lon'])
+                else:
+                    cfg.update(settings.require_location_selection(cfg))
             weather = fetch_weather(cfg)
-            save_cache(weather)
+            # A cache write failure must not discard successfully fetched weather.
+            try:
+                save_cache(weather, cfg)
+            except OSError:
+                logging.exception('Could not save weather cache')
             return weather, None, ''
-        except (OSError, ValueError) as e:
-            error = 'Weather: ' + str(e)
-    else:
-        error = ''
-    weather, fetched = load_cache(cfg['units'])
+        except (OSError, ValueError, netctl.NetError):
+            logging.exception('Weather refresh failed')
+            error = ('Choose your town in Settings.' if cfg['latitude'] is None
+                     else 'Weather is unavailable. Try again later.')
+    weather, fetched = load_cache(cfg)
+    # On the migration render only, retain the old cache if the new provider is down.
+    if weather is None and migrated and cfg['units'] == old_cfg['units']:
+        weather, fetched = load_cache(old_cfg)
+        if weather is not None:
+            try:
+                # Preserve its age while associating the old readings with the resolved place.
+                os.makedirs(CACHE_DIR, exist_ok=True)
+                with open(cache_file(), 'w') as out_file:
+                    json.dump({'weather': weather, 'fetched': fetched,
+                               'location': [cfg['latitude'], cfg['longitude']]}, out_file)
+            except OSError:
+                logging.exception('Could not migrate weather cache')
+    if cfg['latitude'] is None:
+        error = 'Choose your town in Settings.'
     return weather, fetched, error
 
 
@@ -188,6 +182,9 @@ def draw_weather(screen, city, weather):
     middle_x = 0
     middle_y = 100
 
+    city = city.split(',')[0]
+    while city and screen.get_text_width(city, FONT_SIZE_64) > 480:
+        city = city[:-1]
     screen.text(middle_x, middle_y, city)
     screen.text(middle_x, middle_y + 65,
                 '{}{} {}%'.format(weather['temp'], units['temp'], weather['humidity']))
@@ -232,11 +229,12 @@ def draw_messages(screen, messages):
 def render():
     cfg = settings.load()
     state = runtime_state.read()
-    time_now = datetime.datetime.now()
 
     # No point fetching while the radio is a hotspot or switching networks
-    online = state['mode'] not in ('hotspot', 'connecting')
+    online = state['mode'] not in ('hotspot', 'connecting', 'offline')
     weather, stale_since, error = get_weather(cfg, online)
+    time.tzset()
+    time_now = datetime.datetime.now()
     indoor = read_indoor(cfg['units'])
 
     messages = []
@@ -246,7 +244,7 @@ def render():
         messages.append('Clock not synced')
     if weather and stale_since and state['mode'] != 'hotspot':
         messages.append(time.strftime('Weather as of %H:%M', time.localtime(stale_since)))
-    if error and not weather:
+    if error and (not weather or cfg['latitude'] is None):
         messages.append(error)
 
     screen = Screen('/dev/ttyAMA0')
@@ -271,7 +269,7 @@ def render():
     if state['mode'] == 'hotspot':
         draw_setup_panel(screen, cfg)
     elif weather:
-        draw_weather(screen, cfg['city'], weather)
+        draw_weather(screen, cfg['place_name'] or cfg.get('city', ''), weather)
     draw_indoor(screen, indoor)
     draw_messages(screen, messages)
 

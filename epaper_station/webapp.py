@@ -12,7 +12,7 @@ import time
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import geo_ip, netctl, runtime_state, settings
+from . import geocode, netctl, runtime_state, settings
 
 HOTSPOT_SUBNET = '10.42.0.'
 LOGIN_ATTEMPTS = 5
@@ -24,7 +24,7 @@ PASSWORD_CHANGE_ENDPOINTS = ('change_password', 'logout', 'static')
 
 
 def create_app(monitor, render, net=netctl, settings_mod=settings, state_mod=runtime_state,
-               geo=geo_ip):
+               geo=geocode):
     app = Flask(__name__)
     app.secret_key = settings_mod.load()['secret_key']
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax')
@@ -213,52 +213,69 @@ def create_app(monitor, render, net=netctl, settings_mod=settings, state_mod=run
 
     # -- Station settings ----------------------------------------------------------------------
 
+    @app.route('/settings/search', methods=['POST'])
+    def search_location():
+        session.pop('place_choices', None)
+        query = request.form.get('town', '').strip()
+        if len(query) < 2 or len(query) > 120:
+            flash('Enter a town or city name (2 to 120 characters).', 'error')
+        else:
+            try:
+                choices = geo.search(query)
+                # Keep only the small selection payload in the signed cookie.
+                session['place_choices'] = [
+                    {k: p[k] for k in ('label', 'lat', 'lon', 'timezone')} for p in choices]
+                session['place_search_time'] = time.time()
+                if not choices:
+                    flash('No towns found. Try adding a region or country.', 'error')
+            except (OSError, ValueError):
+                app.logger.exception('Town search failed')
+                flash('Could not search for towns. Check the station has internet and try again.', 'error')
+        return redirect(url_for('station_settings'))
+
     @app.route('/settings', methods=['GET', 'POST'])
     def station_settings():
         cfg = settings_mod.load()
         if request.method == 'POST':
             form = request.form
-            updates = {'city': form.get('city', '').strip(), 'zip': form.get('zip', '').strip(),
-                       'units': form.get('units', '')}
-            api_key = form.get('owm_api_key', '').strip()
+            updates = {'units': form.get('units', ''),
+                       'wifi_country': form.get('wifi_country', '').strip().upper()}
             errors = []
-            if api_key:  # blank keeps the current key
-                updates['owm_api_key'] = api_key
-            if not re.fullmatch(r'\d{5}', updates['zip']):
-                errors.append('Enter a 5-digit US zip code.')
             if updates['units'] not in ('imperial', 'metric'):
                 errors.append('Choose °F or °C.')
-
-            timezone = form.get('timezone', '')
-            country = form.get('wifi_country', '').strip().upper()
-            try:
-                if timezone and timezone != cfg['timezone']:
-                    net.set_timezone(timezone)
-                    updates['timezone'] = timezone
-                if country != cfg['wifi_country']:
-                    net.set_wifi_country(country)
-                    updates['wifi_country'] = country
-            except (ValueError, netctl.NetError) as e:
-                errors.append(str(e))
-
+            if not re.fullmatch(r'[A-Z]{2}', updates['wifi_country']):
+                errors.append('Enter a two-letter WiFi country code, such as US.')
+            place = None
+            choice = form.get('place_choice', '')
+            if choice:
+                try:
+                    choices = session.get('place_choices', [])
+                    if not choice.isdecimal() or time.time() - session.get('place_search_time', 0) > 1800:
+                        raise ValueError('Expired choice')
+                    place = geocode.validate(choices[int(choice)])
+                except (IndexError, KeyError, ValueError, TypeError):
+                    errors.append('Search for your town again and choose a match.')
+            if not errors:
+                try:
+                    if updates['wifi_country'] != cfg['wifi_country']:
+                        net.set_wifi_country(updates['wifi_country'])
+                    if place is not None:
+                        settings_mod.apply_location(place, net, updates=updates)
+                    else:
+                        settings_mod.save(**updates)
+                except (ValueError, OSError, netctl.NetError):
+                    app.logger.exception('Settings change failed')
+                    errors.append('Could not apply settings or set the time zone. Please try again.')
+                else:
+                    session.pop('place_choices', None)
+                    render()
+                    flash('Settings saved.', 'ok')
+                    return redirect(url_for('station_settings'))
             for error in errors:
                 flash(error, 'error')
-            if not errors:
-                settings_mod.save(**updates)
-                render()
-                flash('Settings saved.', 'ok')
-                return redirect(url_for('station_settings'))
             cfg = dict(cfg, **updates)
-        return render_template('settings.html', cfg=cfg, timezones=net.list_timezones())
-
-    @app.route('/settings/detect', methods=['POST'])
-    def detect_location():
-        try:
-            settings_mod.save(**geo.lookup())
-            flash('Location updated from this network\'s IP address.', 'ok')
-        except Exception as e:
-            flash('Could not detect the location: {}'.format(e), 'error')
-        return redirect(url_for('station_settings'))
+        return render_template('settings.html', cfg=cfg,
+                               choices=session.get('place_choices', []))
 
     # -- Status and actions --------------------------------------------------------------------
 

@@ -1,8 +1,10 @@
 # -*- coding:utf-8 -*-
 
 # Station settings stored in config.json in the project folder (/opt/epaper_clock on the Pi). The file holds secrets
-# (API key, hotspot password, admin password hash) so it is always written with mode 600.
+# (hotspot password, admin password hash) so it is always written with mode 600.
 
+import contextlib
+import fcntl
 import json
 import os
 import secrets
@@ -20,9 +22,10 @@ PSK_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 PSK_LENGTH = 10
 
 DEFAULTS = {
-    'owm_api_key': '',
-    'zip': '',
-    'city': '',
+    'place_name': '',
+    'latitude': None,
+    'longitude': None,
+    'location_migration': '',
     'units': 'imperial',
     'timezone': '',
     'wifi_country': 'US',
@@ -72,8 +75,14 @@ def _load_unlocked():
             data[key] = value
             changed = True
 
+    for key in ('latitude', 'longitude'):
+        if data[key] == '':
+            data[key] = None
+            changed = True
+
     # Migrate the zip/city that the old geo_ip.py script wrote to its own file
-    if not data['zip'] and os.path.exists(LEGACY_GEO_FILE):
+    if not data.get('city') and not data.get('zip') and data['latitude'] is None and \
+            os.path.exists(LEGACY_GEO_FILE):
         try:
             with open(LEGACY_GEO_FILE, 'r') as in_file:
                 geo = json.load(in_file)
@@ -82,6 +91,13 @@ def _load_unlocked():
             changed = True
         except (OSError, ValueError):
             pass
+
+    if 'owm_api_key' in data:
+        del data['owm_api_key']
+        changed = True
+    if data['latitude'] is None and data.get('city') and not data['location_migration']:
+        data['location_migration'] = 'pending'
+        changed = True
 
     if not data['hotspot_ssid']:
         data['hotspot_ssid'] = 'WeatherStation-' + _wlan_suffix()
@@ -99,7 +115,7 @@ def _load_unlocked():
 
 
 def load():
-    with _lock:
+    with transaction():
         return _load_unlocked()
 
 
@@ -107,8 +123,52 @@ def save(**updates):
     unknown = set(updates) - set(DEFAULTS)
     if unknown:
         raise KeyError('Unknown settings: ' + ', '.join(sorted(unknown)))
-    with _lock:
+    with transaction():
         data = _load_unlocked()
         data.update(updates)
         _write(data)
         return data
+
+
+@contextlib.contextmanager
+def transaction():
+    # All config read/modify/write operations share a lock across service and cron.
+    with _lock:
+        with open(CONFIG_FILE + '.lock', 'a') as lock:
+            os.chmod(CONFIG_FILE + '.lock', 0o600)
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
+
+def apply_location(place, net, updates=None, expected=None):
+    from . import geocode
+    geocode.validate(place)
+    with transaction():
+        cfg = _load_unlocked()
+        if expected is not None and location_identity(cfg) != location_identity(expected):
+            return cfg
+        updates = dict(updates or {})
+        if set(updates) - set(DEFAULTS):
+            raise KeyError('Unknown settings')
+        net.set_timezone(place['timezone'])
+        cfg.update(updates)
+        cfg.update(place_name=place['label'], latitude=place['lat'], longitude=place['lon'],
+                   timezone=place['timezone'], location_migration='')
+        cfg.pop('city', None)
+        cfg.pop('zip', None)
+        _write(cfg)
+        return cfg
+
+
+def location_identity(cfg):
+    return tuple(cfg.get(k) for k in ('place_name', 'latitude', 'longitude',
+                                      'location_migration', 'city', 'zip'))
+
+
+def require_location_selection(expected):
+    with transaction():
+        cfg = _load_unlocked()
+        if location_identity(cfg) == location_identity(expected):
+            cfg['location_migration'] = 'selection_required'
+            _write(cfg)
+        return cfg

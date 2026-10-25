@@ -139,7 +139,8 @@ class InstallAppTest(unittest.TestCase):
         self.assertEqual(stat.S_IMODE(os.stat(config_file).st_mode), 0o600)
         with open(config_file) as in_file:
             cfg = json.load(in_file)
-        self.assertEqual(cfg['owm_api_key'], 'kept')
+        self.assertNotIn('owm_api_key', cfg)
+        self.assertEqual(cfg['location_migration'], 'pending')
         self.assertTrue(cfg['hotspot_psk'])  # created by the installer, before the service starts
 
     def test_installed_web_app_serves_pages(self):
@@ -153,8 +154,22 @@ class InstallAppTest(unittest.TestCase):
                 'for name in sys.argv[1:]:\n'
                 '    print(importlib.import_module(name).__file__)')
         files = self.run_installed(code, 'epaper_station.manager', 'epaper_station.render',
-                                   'epaper_station.geo_ip', env=env)
+                                   'epaper_station.weather', 'epaper_station.geocode', env=env)
         self.assertTrue(all(f.startswith(self.dest) for f in files), files)
+
+    def test_fresh_install_has_no_preselected_town_and_repeat_keeps_secrets(self):
+        os.unlink(os.path.join(self.dest, 'config.json'))
+        script = 'source "$1"; INSTALL_DIR="$2"; install_app "$3"'
+        command = ['bash', '-c', script, 'test', INSTALL_SH, self.dest, PROJECT_DIR]
+        subprocess.run(command, capture_output=True, text=True, check=True)
+        with open(os.path.join(self.dest, 'config.json')) as source:
+            first = json.load(source)
+        self.assertIsNone(first['latitude'])
+        self.assertEqual(first['place_name'], '')
+        self.assertNotIn('city', first)
+        subprocess.run(command, capture_output=True, text=True, check=True)
+        with open(os.path.join(self.dest, 'config.json')) as source:
+            self.assertEqual(json.load(source), first)
 
     def test_deploy_files_use_the_package(self):
         with open(os.path.join(PROJECT_DIR, 'deploy', 'epaper-station.service')) as in_file:

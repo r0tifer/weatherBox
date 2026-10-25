@@ -1,7 +1,7 @@
 {
-  "owm_api_key": "YOUR_OPENWEATHERMAP_API_KEY",
-  "zip": "99654",
-  "city": "Wasilla",
+  "place_name": "",
+  "latitude": null,
+  "longitude": null,
   "units": "imperial",
   "timezone": "",
   "wifi_country": "US",

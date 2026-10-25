@@ -78,7 +78,11 @@ as a bug.
 The forecast, sunrise/sunset and alerts phases (8, 9) need data that Open-Meteo provides for
 free, so changing the weather source comes first.
 
-**Depends on:** Phase 0.
+**Depends on:** Phase 0 (hardware validation still pending).
+
+**Status:** Software implemented and tested without Pi hardware. Phase 1 remains open until
+Phase 0 and the on-Pi acceptance checks pass. Ambiguous migrations require owner selection
+after automatic ZIP disambiguation fails; they retain cached weather.
 
 **Requirements**
 - Use Open-Meteo (`https://api.open-meteo.com/v1/forecast`, no key). It is free for
@@ -92,19 +96,19 @@ free, so changing the weather source comes first.
 - Existing installs keep working: migrate the current zip code and city without asking the owner.
 
 **Steps**
-- [ ] Add `epaper_station/weather.py` with `fetch_current_and_daily(lat, lon, units)`. It returns the same weather dict that `render.py` uses today, plus a `daily` list for later phases.
-- [ ] Add a WMO-code to bitmap table (codes 0 / 1–3 / 45–48 / 51–67 / 71–77 / 80–82 / 95–99 → CLRSKY / FWCLDS·SCTCLDS·BRKCLD / MIST / RAIN·SHWR / SNOW / SHWR / THNDR), and a day/night choice from `is_day`.
-- [ ] Add `epaper_station/geocode.py` with `search(name)`, returning up to 5 matches as `{label: "Wasilla, Alaska, US", lat, lon, timezone}`.
-- [ ] Settings page: replace the zip and API-key fields with a "Town or city" search box and a list of matches to pick from. On save, store the place and call `netctl.set_timezone()` with the place's time zone.
-- [ ] Migration in `settings._load_unlocked()`: if `latitude` is empty and `city` is set, mark the place as needing a lookup. The first online render resolves it with `geocode.search(city)`, filtered to US results when a zip code exists.
-- [ ] Remove `owm_api_key` from `DEFAULTS` and the settings page. Keep the `OWM_API_KEY` environment variable only if OpenWeatherMap is kept as a fallback source; otherwise delete it.
-- [ ] `render.py`: replace `fetch_weather()` with the new module, and keep the existing cache and "Weather as of" behaviour.
-- [ ] Remove the IP lookup (`geo_ip.py`) or keep it only to suggest a town in the search box.
+- [x] Add `epaper_station/weather.py` with `fetch_current_and_daily(lat, lon, units)`. It returns the same weather dict that `render.py` uses today, plus a `daily` list for later phases.
+- [x] Add a WMO-code to bitmap table (codes 0 / 1–3 / 45–48 / 51–67 / 71–77 / 80–82 / 95–99 → CLRSKY / FWCLDS·SCTCLDS·BRKCLD / MIST / RAIN·SHWR / SNOW / SHWR / THNDR), and a day/night choice from `is_day`.
+- [x] Add `epaper_station/geocode.py` with `search(name)`, returning up to 5 matches as `{label: "Wasilla, Alaska, US", lat, lon, timezone}`.
+- [x] Settings page: replace the zip and API-key fields with a "Town or city" search box and a list of matches to pick from. On save, store the place and call `netctl.set_timezone()` with the place's time zone.
+- [x] Migration in `settings._load_unlocked()`: if `latitude` is empty and `city` is set, mark the place as needing a lookup. The first online render resolves it with `geocode.search(city)`, filtered to US results when a zip code exists.
+- [x] Remove `owm_api_key` from `DEFAULTS` and the settings page. Keep the `OWM_API_KEY` environment variable only if OpenWeatherMap is kept as a fallback source; otherwise delete it.
+- [x] `render.py`: replace `fetch_weather()` with the new module, and keep the existing cache and "Weather as of" behaviour.
+- [x] Remove the IP lookup (`geo_ip.py`) or keep it only to suggest a town in the search box.
 
 **Testing**
-- [ ] Unit: build the Open-Meteo request (units, coordinates, `timezone=auto`), map every WMO code, parse a saved sample response, and parse geocoding results into labels.
-- [ ] Unit: migrate an old `config.json` that has `zip`, `city` and `owm_api_key`.
-- [ ] Web: searching "Wasilla" lists matches, and choosing one saves the coordinates and calls `set_timezone`.
+- [x] Unit: build the Open-Meteo request (units, coordinates, `timezone=auto`), map every WMO code, parse a saved sample response, and parse geocoding results into labels.
+- [x] Unit: migrate an old `config.json` that has `zip`, `city` and `owm_api_key`.
+- [x] Web: searching "Wasilla" lists matches, and choosing one saves the coordinates and calls `set_timezone`.
 - [ ] On Pi: fresh setup with no API key shows live weather. An existing install updates and keeps showing weather without the owner doing anything.
 
 **Expected outcome:** setup is "type your town, pick it from the list". There's no account,

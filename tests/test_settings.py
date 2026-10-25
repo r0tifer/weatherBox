@@ -22,7 +22,19 @@ class SettingsTest(TempStationTest):
         with open(settings.LEGACY_GEO_FILE, 'w') as out_file:
             json.dump({'zip': '99654', 'city': 'Wasilla'}, out_file)
         cfg = settings.load()
-        self.assertEqual((cfg['owm_api_key'], cfg['zip'], cfg['city']), ('abc', '99654', 'Wasilla'))
+        self.assertNotIn('owm_api_key', cfg)
+        self.assertEqual((cfg['zip'], cfg['city'], cfg['location_migration']),
+                         ('99654', 'Wasilla', 'pending'))
+        self.assertEqual(settings.load(), cfg)
+
+    def test_legacy_file_does_not_override_config_city(self):
+        with open(settings.CONFIG_FILE, 'w') as out_file:
+            json.dump({'city': 'Paris'}, out_file)
+        with open(settings.LEGACY_GEO_FILE, 'w') as out_file:
+            json.dump({'zip': '99654', 'city': 'Wasilla'}, out_file)
+        cfg = settings.load()
+        self.assertEqual(cfg['city'], 'Paris')
+        self.assertNotIn('zip', cfg)
 
     def test_save_rejects_unknown_keys(self):
         settings.save(units='metric')

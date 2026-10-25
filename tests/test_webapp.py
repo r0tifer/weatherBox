@@ -69,13 +69,14 @@ class FakeNet(object):
 class WebAppTest(TempStationTest):
     def setUp(self):
         super().setUp()
-        settings.save(zip='99654', city='Wasilla')
+        settings.save(place_name='Wasilla, Alaska, US', latitude=61.58, longitude=-149.44)
         self.cfg = settings.load()
         self.monitor = FakeMonitor()
         self.net = FakeNet()
         self.renders = []
         geo = mock.Mock()
-        geo.lookup.return_value = {'zip': '99501', 'city': 'Anchorage'}
+        geo.search.return_value = [dict(label='Palmer, Alaska, US', lat=61.6, lon=-149.1, timezone='America/Anchorage')]
+        self.geo = geo
         app = webapp.create_app(self.monitor, lambda: self.renders.append(1), net=self.net, geo=geo)
         app.config['TESTING'] = True
         self.client = app.test_client()
@@ -222,30 +223,76 @@ class WebAppTest(TempStationTest):
         self.assertEqual(self.net.calls, [('delete', 'Cabin'), ('priority', 'Cabin', 20),
                                           ('priority', 'Home', 10)])
 
+    def search(self):
+        return self.post('/settings/search', {'town': 'Wasilla'}, form_page='/settings')
+
     def test_settings_save(self):
         self.set_admin_password()
-        response = self.post('/settings', {'city': 'Palmer', 'zip': '99645', 'units': 'metric',
-                                           'timezone': 'America/Anchorage', 'wifi_country': 'ca',
-                                           'owm_api_key': ''})
+        self.search()
+        self.assertIn('Palmer, Alaska, US', self.client.get('/settings').get_data(as_text=True))
+        response = self.post('/settings', {'place_choice': '0', 'units': 'metric',
+                                           'wifi_country': 'ca', 'latitude': '90'})
         self.assertEqual(response.status_code, 302)
         cfg = settings.load()
-        self.assertEqual((cfg['city'], cfg['zip'], cfg['units'], cfg['timezone'], cfg['wifi_country']),
-                         ('Palmer', '99645', 'metric', 'America/Anchorage', 'CA'))
-        self.assertEqual(cfg['owm_api_key'], '')  # blank keeps the current value
-        self.assertEqual(self.net.calls, [('timezone', 'America/Anchorage'), ('country', 'CA')])
+        self.assertEqual((cfg['place_name'], cfg['latitude'], cfg['units'], cfg['timezone']),
+                         ('Palmer, Alaska, US', 61.6, 'metric', 'America/Anchorage'))
+        self.assertEqual(self.net.calls, [('country', 'CA'), ('timezone', 'America/Anchorage')])
         self.assertEqual(self.renders, [1])
 
-    def test_settings_rejects_bad_zip(self):
+    def test_settings_validation_has_no_side_effects(self):
         self.set_admin_password()
-        response = self.post('/settings', {'city': 'X', 'zip': '123', 'units': 'imperial',
-                                           'timezone': '', 'wifi_country': 'US'})
-        self.assertIn('5-digit', response.get_data(as_text=True))
-        self.assertEqual(settings.load()['zip'], '99654')
+        self.search()
+        response = self.post('/settings', {'place_choice': '0', 'units': 'bad', 'wifi_country': 'CA'})
+        self.assertIn('Choose', response.get_data(as_text=True))
+        self.assertEqual(self.net.calls, [])
+        self.assertEqual(settings.load()['latitude'], 61.58)
 
-    def test_detect_location(self):
+    def test_invalid_and_expired_selection(self):
         self.set_admin_password()
-        self.post('/settings/detect', {}, form_page='/settings')
-        self.assertEqual(settings.load()['city'], 'Anchorage')
+        for choice in ('0', '-1', 'bad'):
+            response = self.post('/settings', {'place_choice': choice, 'units': 'metric', 'wifi_country': 'US'})
+            self.assertIn('Search for your town again', response.get_data(as_text=True))
+        self.search()
+        with self.client.session_transaction() as session:
+            session['place_search_time'] = 0
+        response = self.post('/settings', {'place_choice': '0', 'units': 'metric', 'wifi_country': 'US'})
+        self.assertIn('Search for your town again', response.get_data(as_text=True))
+        self.assertEqual(self.net.calls, [])
+
+    def test_units_change_needs_no_search(self):
+        self.set_admin_password()
+        self.post('/settings', {'units': 'metric', 'wifi_country': 'US'})
+        self.assertEqual(settings.load()['units'], 'metric')
+        self.assertEqual(self.net.calls, [])
+
+    def test_search_errors_and_empty_results(self):
+        self.set_admin_password()
+        self.geo.search.return_value = []
+        self.search()
+        self.assertIn('No towns found', self.client.get('/settings').get_data(as_text=True))
+        self.geo.search.side_effect = OSError('private technical detail')
+        self.search()
+        page = self.client.get('/settings').get_data(as_text=True)
+        self.assertIn('Could not search', page)
+        self.assertNotIn('private technical detail', page)
+
+    def test_timezone_failure_preserves_settings(self):
+        self.set_admin_password()
+        self.search()
+        before = settings.load()
+        with mock.patch.object(self.net, 'set_timezone', side_effect=netctl.NetError('failed')):
+            response = self.post('/settings', {'place_choice': '0', 'units': 'metric', 'wifi_country': 'US'})
+        self.assertIn('Could not apply', response.get_data(as_text=True))
+        self.assertEqual(settings.load(), before)
+        self.assertEqual(self.renders, [])
+
+    def test_search_guard(self):
+        response = self.post('/settings/search', {'town': 'Wasilla'}, form_page='/login')
+        self.assertEqual(response.status_code, 302)
+        self.geo.search.assert_not_called()
+        self.set_admin_password()
+        self.assertEqual(self.client.post('/settings/search', data={'town': 'Wasilla'}).status_code, 400)
+        self.geo.search.assert_not_called()
 
     def test_status_and_actions(self):
         runtime_state.update(mode='online', ip='192.168.1.50', ssid='Home',

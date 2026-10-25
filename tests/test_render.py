@@ -2,6 +2,7 @@ import datetime
 import fcntl
 import io
 import json
+from pathlib import Path
 import threading
 import time
 import unittest
@@ -15,9 +16,7 @@ from epaper_station import netctl, runtime_state, settings
 from epaper_station import render as w
 from epaper_station.waveshare_epaper import CMD_DRAW_BITMAP, CMD_DRAW_STRING
 
-WEATHER = {'main': {'temp': 12.6, 'humidity': 80},
-           'weather': [{'description': 'light snow', 'icon': '13n'}],
-           'wind': {'speed': 7.4, 'deg': 350}}
+WEATHER = json.loads((Path(__file__).parent / 'fixtures/open_meteo.json').read_text())
 
 
 def drawn():
@@ -40,7 +39,7 @@ def drawn():
 class RenderTest(TempStationTest):
     def setUp(self):
         super().setUp()
-        settings.save(zip='99654', city='Wasilla', owm_api_key='key')
+        settings.save(place_name='Wasilla, Alaska, US', latitude=61.58, longitude=-149.44)
         for target, name, value in [(w, 'CACHE_DIR', self.tmp.name + '/cache'),
                                     (netctl, 'ntp_synced', lambda: True),
                                     (urllib.request, 'urlopen', self.fake_urlopen)]:
@@ -68,7 +67,7 @@ class RenderTest(TempStationTest):
         self.assertIn('Wind 7 MPH N', text)
         self.assertIn('Temp 70F', text)
         self.assertIn('Humidity 45%', text)
-        self.assertIn('units=imperial', self.urls[0])
+        self.assertIn('temperature_unit=fahrenheit', self.urls[0])
         state = runtime_state.read()
         self.assertEqual(state['indoor'], {'temp': 70, 'humidity': 45, 'unit': 'F'})
         self.assertIsNotNone(state['last_render'])
@@ -77,7 +76,7 @@ class RenderTest(TempStationTest):
         settings.save(units='metric')
         w.main()
         text = drawn()
-        self.assertIn('units=metric', self.urls[0])
+        self.assertIn('wind_speed_unit=ms', self.urls[0])
         self.assertIn('13C 80%', text)
         self.assertIn('Wind 7 m/s N', text)
         self.assertIn('Temp 21C', text)
@@ -103,7 +102,7 @@ class RenderTest(TempStationTest):
         text = drawn()
         self.assertIn('13F 80%', text)
         self.assertIn('Weather as of', ''.join(text))
-        self.assertTrue(runtime_state.read()['last_error'].startswith('Weather: '))
+        self.assertIn('Weather is unavailable', runtime_state.read()['last_error'])
 
     def test_no_weather_and_sensor_error(self):
         self.weather = None
@@ -111,7 +110,7 @@ class RenderTest(TempStationTest):
         w.main()
         text = drawn()
         self.assertIn('Sensor error', text)
-        self.assertIn('Weather: offline', ''.join(text))
+        self.assertIn('Weather is unavailable', ''.join(text))
 
     def test_missing_sensor_library(self):
         with mock.patch.object(w, 'Adafruit_DHT', None):
@@ -134,6 +133,24 @@ class RenderTest(TempStationTest):
             self.assertEqual(serial.SENT, [])
         thread.join(5)
         self.assertIn('Wasilla', drawn())
+
+    def test_long_international_town_fits_and_renders(self):
+        name = 'München' * 20
+        settings.save(place_name=name + ', Bavaria, DE')
+        w.main()
+        text = drawn()
+        self.assertIn('BMP:SNOW.BMP', text)
+        self.assertNotIn(name, text)
+        self.assertIn('13F 80%', text)
+
+    def test_corrupt_cache_does_not_break_screen(self):
+        import os
+        os.makedirs(w.CACHE_DIR, exist_ok=True)
+        with open(w.cache_file(), 'w') as out:
+            json.dump([], out)
+        self.weather = None
+        w.main()
+        self.assertIn('Temp 70F', drawn())
 
     def test_wind_direction(self):
         self.assertEqual([w.wind_direction(d) for d in (0, 22, 23, 90, 180, 225, 270, 337, 338, 359)],
