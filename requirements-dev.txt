@@ -1,0 +1,2 @@
+# Needed to run the tests on a development machine (the Pi gets its packages from install.sh)
+flask>=2.2

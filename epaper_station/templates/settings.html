@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{% block title %}Settings · Weather Station{% endblock %}
+{% block content %}
+<h1>Station settings</h1>
+<form method="post" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="city">City (shown on the screen)</label>
+  <input id="city" name="city" value="{{ cfg.city }}" required>
+  <label for="zip">Zip code (US)</label>
+  <input id="zip" name="zip" value="{{ cfg.zip }}" inputmode="numeric" pattern="\d{5}" required>
+  <fieldset>
+    <legend>Units</legend>
+    <label class="check"><input type="radio" name="units" value="imperial" {{ 'checked' if cfg.units == 'imperial' }}> °F, mph</label>
+    <label class="check"><input type="radio" name="units" value="metric" {{ 'checked' if cfg.units == 'metric' }}> °C, m/s</label>
+  </fieldset>
+  <label for="timezone">Time zone</label>
+  <select id="timezone" name="timezone">
+    <option value="" {{ 'selected' if not cfg.timezone }}>Keep the system setting</option>
+    {% for tz in timezones %}<option {{ 'selected' if tz == cfg.timezone }}>{{ tz }}</option>{% endfor %}
+  </select>
+  <label for="wifi_country">WiFi country code</label>
+  <input id="wifi_country" name="wifi_country" value="{{ cfg.wifi_country }}" maxlength="2" pattern="[A-Za-z]{2}" required>
+  <label for="owm_api_key">OpenWeatherMap API key</label>
+  <input id="owm_api_key" name="owm_api_key" type="password" autocomplete="off" placeholder="{{ 'Saved; leave blank to keep it' if cfg.owm_api_key else 'Not set' }}">
+  <button>Save settings</button>
+</form>
+<div class="row">
+  <form method="post" action="{{ url_for('detect_location') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="secondary">Detect location from IP</button>
+  </form>
+  <a class="button secondary" href="{{ url_for('change_password') }}">Change admin password</a>
+</div>
+{% endblock %}

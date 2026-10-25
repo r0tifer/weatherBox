@@ -1,0 +1,35 @@
+import json
+import os
+import stat
+import unittest
+
+from tests.helpers import TempStationTest
+from epaper_station import settings
+
+
+class SettingsTest(TempStationTest):
+    def test_first_load_generates_secrets(self):
+        cfg = settings.load()
+        self.assertEqual(cfg['hotspot_ssid'], 'WeatherStation-1A2B')
+        self.assertEqual(len(cfg['hotspot_psk']), 10)
+        self.assertTrue(set(cfg['hotspot_psk']) <= set(settings.PSK_ALPHABET))
+        self.assertEqual(stat.S_IMODE(os.stat(settings.CONFIG_FILE).st_mode), 0o600)
+        self.assertEqual(settings.load(), cfg)  # stable across loads
+
+    def test_migrates_old_files(self):
+        with open(settings.CONFIG_FILE, 'w') as out_file:
+            json.dump({'owm_api_key': 'abc'}, out_file)
+        with open(settings.LEGACY_GEO_FILE, 'w') as out_file:
+            json.dump({'zip': '99654', 'city': 'Wasilla'}, out_file)
+        cfg = settings.load()
+        self.assertEqual((cfg['owm_api_key'], cfg['zip'], cfg['city']), ('abc', '99654', 'Wasilla'))
+
+    def test_save_rejects_unknown_keys(self):
+        settings.save(units='metric')
+        self.assertEqual(settings.load()['units'], 'metric')
+        with self.assertRaises(KeyError):
+            settings.save(colour='blue')
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Log in · Weather Station{% endblock %}
+{% block content %}
+<h1>Log in</h1>
+<p class="hint">First time? Use the hotspot password shown on the station's screen.</p>
+<form method="post" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="password">Admin password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+  <button>Log in</button>
+</form>
+{% endblock %}

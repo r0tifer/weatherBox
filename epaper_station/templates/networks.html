@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Saved networks · Weather Station{% endblock %}
+{% block content %}
+<h1>Saved networks</h1>
+<p class="hint">The station joins the highest network on this list that is in range.</p>
+{% if networks %}
+<ul class="card saved">
+  {% for n in networks %}
+  <li>
+    <span class="ssid">{{ n.name }}{% if n.active %} <em>(connected)</em>{% endif %}</span>
+    <span class="row">
+      {% for direction, label in [('up', '↑'), ('down', '↓')] %}
+      <form method="post" action="{{ url_for('move_network') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="name" value="{{ n.name }}">
+        <input type="hidden" name="direction" value="{{ direction }}">
+        <button class="secondary small" aria-label="Move {{ n.name }} {{ direction }}" {{ 'disabled' if (direction == 'up' and loop.first) or (direction == 'down' and loop.last) }}>{{ label }}</button>
+      </form>
+      {% endfor %}
+      <form method="post" action="{{ url_for('forget_network') }}" data-confirm="Forget {{ n.name }}?" onsubmit="return confirm(this.dataset.confirm)">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="name" value="{{ n.name }}">
+        <button class="danger small">Forget</button>
+      </form>
+    </span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="card">No saved WiFi networks.</p>
+{% endif %}
+<p><a class="button" href="{{ url_for('wifi_wizard') }}">Add a network</a></p>
+{% endblock %}

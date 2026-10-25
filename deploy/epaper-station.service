@@ -1,0 +1,14 @@
+[Unit]
+Description=E-paper weather station network manager and web app
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -m epaper_station.manager
+WorkingDirectory=/opt/epaper_clock
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

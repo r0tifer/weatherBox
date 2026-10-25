@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Add network · Weather Station{% endblock %}
+{% block content %}
+<h1>Add a network manually</h1>
+<p class="hint">Use this for hidden networks or ones that are out of range right now.</p>
+<form method="post" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label for="ssid">Network name (SSID)</label>
+  <input id="ssid" name="ssid" maxlength="32" autocapitalize="off" autocorrect="off" spellcheck="false" required value="{{ request.form.ssid }}">
+  <label for="security">Security</label>
+  <select id="security" name="security">
+    {% for value, label in security_types.items() %}
+    <option value="{{ value }}" {{ 'selected' if request.form.security == value }}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="off">
+  <label class="check"><input type="checkbox" name="hidden" {{ 'checked' if request.form.hidden }}> This is a hidden network</label>
+  <button>Save and connect</button>
+</form>
+<p><a href="{{ url_for('wifi_wizard') }}">Back to the network list</a></p>
+{% endblock %}

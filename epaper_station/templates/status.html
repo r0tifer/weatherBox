@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Status · Weather Station{% endblock %}
+{% block content %}
+<h1>Status</h1>
+<dl class="card status">
+  <dt>Network</dt>
+  <dd>{% if state.mode == 'hotspot' %}Hotspot on ({{ cfg.hotspot_ssid }}){% if state.forced %}, started manually{% endif %}
+      {% elif state.mode == 'online' %}Connected{% if state.ssid %} to {{ state.ssid }}{% else %} by cable{% endif %}
+      {% else %}{{ state.mode|capitalize }}{% endif %}</dd>
+  <dt>Address</dt>
+  <dd>{{ state.ip or '—' }}{% if state.ip %} · {{ hostname }}.local{% endif %}</dd>
+  <dt>Screen updated</dt>
+  <dd>{{ last_render }}</dd>
+  <dt>Indoor</dt>
+  <dd>{% if state.indoor %}{{ state.indoor.temp }}°{{ state.indoor.unit }}, {{ state.indoor.humidity }}% humidity{% else %}No reading{% endif %}</dd>
+  {% if state.message %}<dt>Message</dt><dd>{{ state.message }}</dd>{% endif %}
+  {% if state.last_error %}<dt>Last error</dt><dd class="error-text">{{ state.last_error }}</dd>{% endif %}
+</dl>
+<div class="row">
+  {% for name, label, style in [('refresh', 'Refresh display', 'secondary'), ('force_hotspot', 'Start hotspot', 'secondary'), ('reboot', 'Reboot', 'danger'), ('shutdown', 'Shut down', 'danger')] %}
+  <form method="post" action="{{ url_for('action') }}" {% if style == 'danger' %}data-confirm="{{ label }} the station?" onsubmit="return confirm(this.dataset.confirm)"{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="name" value="{{ name }}">
+    <button class="{{ style }}">{{ label }}</button>
+  </form>
+  {% endfor %}
+</div>
+{% endblock %}

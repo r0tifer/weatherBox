@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}WiFi setup · Weather Station{% endblock %}
+{% block content %}
+<h1>Connect to WiFi</h1>
+{% if last_connect %}
+  {% if last_connect.ok %}
+<p class="flash ok" role="status">The station is connected to {{ last_connect.ssid }}.</p>
+  {% elif last_connect.reason == 'join' %}
+<p class="flash error" role="alert">The station couldn't join {{ last_connect.ssid }}. The password may be wrong, or the network may be out of range. Check the password and try again.</p>
+  {% else %}
+<p class="flash error" role="alert">Something went wrong while setting up {{ last_connect.ssid }}. Try again; if it keeps failing, restart the station from the Status page.</p>
+  {% endif %}
+{% endif %}
+<p class="hint">Pick your network and enter its password.</p>
+{% if networks %}
+<form method="post" class="card">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <fieldset class="network-list">
+    <legend>Networks in range</legend>
+    {% for n in networks %}
+    <label class="network">
+      <input type="radio" name="ssid" value="{{ n.ssid }}" data-open="{{ 'yes' if n.open else 'no' }}" required {{ 'checked' if n.ssid == selected }}>
+      <span class="ssid">{{ n.ssid }}</span>
+      <span class="signal" aria-label="Signal {{ n.signal }}%">{% for i in range(4) %}<i class="{{ 'on' if i < n.bars }}"></i>{% endfor %}</span>
+      <span class="lock">{{ 'Open' if n.open else '🔒' }}</span>
+    </label>
+    {% endfor %}
+  </fieldset>
+  <div id="password-row">
+    <label for="password">WiFi password</label>
+    <div class="password-field">
+      <input id="password" name="password" type="password" autocomplete="off">
+      <button type="button" class="secondary" id="show-password" aria-pressed="false">Show</button>
+    </div>
+  </div>
+  <button>Connect</button>
+</form>
+{% else %}
+<p class="card">No networks found yet. Try a rescan, or add your network manually.</p>
+{% endif %}
+<div class="row">
+  <form method="post" action="{{ url_for('wifi_rescan') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="secondary">Rescan</button>
+  </form>
+  <a class="button secondary" href="{{ url_for('wifi_manual') }}">Add network manually</a>
+</div>
+{% if from_hotspot %}<p class="hint">Rescanning drops the hotspot for about 15 seconds.</p>{% endif %}
+<script>
+  (function () {
+    var input = document.getElementById('password');
+    var toggle = document.getElementById('show-password');
+    var row = document.getElementById('password-row');
+    if (!input) return;
+    toggle.addEventListener('click', function () {
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      toggle.textContent = show ? 'Hide' : 'Show';
+      toggle.setAttribute('aria-pressed', show);
+    });
+    function update() {
+      var picked = document.querySelector('input[name=ssid]:checked');
+      row.hidden = picked && picked.dataset.open === 'yes';
+    }
+    document.querySelectorAll('input[name=ssid]').forEach(function (r) { r.addEventListener('change', update); });
+    update();
+  })();
+</script>
+{% endblock %}

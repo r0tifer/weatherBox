@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Weather Station{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <span class="brand">Weather Station</span>
+    {% if session.logged_in and not session.must_change %}
+    <nav>
+      <a href="{{ url_for('wifi_wizard') }}">WiFi</a>
+      <a href="{{ url_for('networks') }}">Networks</a>
+      <a href="{{ url_for('station_settings') }}">Settings</a>
+      <a href="{{ url_for('status') }}">Status</a>
+    </nav>
+    {% endif %}
+  </header>
+  <main>
+    {% for category, text in get_flashed_messages(with_categories=true) %}
+    <p class="flash {{ category }}" role="status">{{ text }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  {% if session.logged_in %}
+  <footer>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="link">Log out</button>
+    </form>
+  </footer>
+  {% endif %}
+</body>
+</html>
