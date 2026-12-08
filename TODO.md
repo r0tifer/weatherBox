@@ -274,6 +274,10 @@ library are also the station's least reliable part.
 - [ ] Remove `waveshare_epaper.py`, `DHT_PIN`, the UART and DHT test stubs, and the
       `load_pic` notes in `render.py`.
 - [ ] README: new parts list, wiring, mounting notes and photos, and the button's new pin.
+- [ ] Optional, instead of the tissue box: print and fit the picture-frame wall case in
+      `enclosure/` (see `enclosure/README.md`). Its panel ribbon is at the top, so the
+      display code needs a setting to rotate the image 180°. Print the mat first to check
+      the window against the panel.
 
 **Testing**
 - [ ] Unit: frame comparison (no change → no update; only the clock changed → partial refresh

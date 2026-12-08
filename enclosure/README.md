@@ -1,0 +1,141 @@
+# Picture-frame wall case
+
+A 3D-printed case that makes the weather station look like a small framed picture on the
+wall: a moulded wood frame, a white bevel-cut mat around the e-paper screen, and a
+black shadow box behind it that holds the electronics and hangs on two screws.
+
+![Front](renders/front.png)
+
+| | |
+|---|---|
+| ![Hero](renders/hero.png) | ![Exploded](renders/exploded.png) |
+| ![Back](renders/back.png) | ![Inside, lid off](renders/inside.png) |
+
+The renders show the parts lying face up (or face down for the back). The screen
+contents are a stand-in.
+
+## Size
+
+- Frame: **239.6 × 178.3 mm**, 16 mm deep.
+- The case stands **47 mm** off the wall. The black box is 19 mm smaller than the frame
+  on every side, so from the front the frame seems to float.
+- Visible screen: 163.6 × 98.3 mm (the panel's whole active area). The mat border is
+  18 mm on the sides and top and 22 mm at the bottom, as on a real picture mat.
+
+Every part fits the Bambu Lab X2D's 256 × 256 mm plate when printed with the main nozzle.
+The frame is 239.6 mm wide, which is wider than the 235.5 mm that the X2D can reach with
+both nozzles, so print it in one colour on the main nozzle.
+
+## Parts and colours
+
+| File | Colour | Orientation | Notes |
+|---|---|---|---|
+| `stl/frame.stl` | **Wood** | Back face down (as exported) | 0.12–0.16 mm layers for a smooth cove. No supports. The 4 mm lip over the mat overhangs; any sag is hidden behind the mat. |
+| `stl/mat.stl` | **White** | Front face down (as exported) | Textured PEI gives the mat a paper-like finish. The window bevel is 45°, so no supports. |
+| `stl/carrier.stl` | **Black** | Plate down (as exported) | Plate with the shadow box, standoffs, sensor bays and vents. No supports. |
+| `stl/lid.stl` | **Black** (or Grey) | Wall side down (as exported) | Keyhole hangers, vents and a debossed name. No supports. |
+
+Suggested colour scheme: **Wood frame, White mat, Black box and lid.** The white mat
+matches the e-paper's paper-white background, the wood makes it read as a real picture
+frame, and the black box disappears into the shadow behind the frame. Other options
+with the filament on hand:
+
+- Gallery look: Black frame, White mat, Grey box.
+- Softer: White frame, Grey mat, Grey box.
+
+Red, green and pink are better kept for small accents than whole parts.
+
+General settings: PLA, 3 walls, 15 % gyroid infill, 0.4 mm nozzle. Wood-fill PLA can
+clog finer nozzles.
+
+Approximate filament: frame 110 g, mat 40 g, carrier 150 g, lid 70 g.
+
+## Hardware
+
+| Qty | Part | Where |
+|---|---|---|
+| 15 | M3 heat-set insert (hole 4.0 mm, up to 6 mm long) | 8 in the frame's back, 7 in the box's screw bosses |
+| 8 | M2.5 heat-set insert (hole 3.6 mm, up to 4.5 mm long) | Pi and driver HAT standoffs |
+| 8 | M3 × 8 pan or button head | Plate to frame |
+| 7 | M3 × 8 flat (countersunk) head | Lid to box, so the lid sits flat on the wall |
+| 8 | M2.5 × 6 | Pi and HAT |
+| 2 | Wall screws, head 6–8.5 mm, shank 4 mm or less | Keyholes, 120 mm apart, level |
+| — | 1 mm foam tape or felt strips | Between the plate and the back of the panel |
+
+If your inserts need a different hole size, change `m3_ins_d` or `m25_ins_d` in the
+`.scad` file and re-export.
+
+## Before printing everything
+
+1. **Print the mat first** (about 1 hour) and lay the panel behind it. The window should
+   frame the active area exactly. The panel's datasheet gives the active-area size but
+   not the split of the top and bottom margins; the model assumes 9.78 mm on the ribbon
+   side and 3.5 mm on the other. If the image is off, change `aa_fpc` and print the mat
+   again.
+2. **Measure the SCD41 board.** The generic blue board's size isn't published. Set
+   `scd_board_w` to the width of the edge that slides into the card guides. The BMP280 is
+   preset to Adafruit's 17.9 mm (`bmp_board_w`).
+3. Check that the driver HAT's mounting holes match the Pi Zero pattern (58 × 23 mm).
+   If they don't, change `hat_holes`.
+
+## Layout and airflow
+
+Seen from the front:
+
+- **Top centre:** the driver HAT, right below the slot that the panel's ribbon passes
+  through. **The ribbon is at the top**, so the software must rotate the image 180°.
+- **Left:** the Pi 3B stands upright with its micro-USB socket facing the left wall. The
+  power cable plugs in through a notch in that wall and runs down the wall, hidden behind
+  the frame. A right-angle (downward) micro-USB plug looks neatest. A small anchor next to
+  the notch takes a cable tie for strain relief.
+- **Bottom right:** a closed sensor chamber, split into two bays with an 8 mm air gap
+  between them. The SCD41 (which runs warm) sits on the left and the BMP280 on the right,
+  farthest from the Pi. Both boards slide into card guides and face vents in the bottom
+  wall, where the room air is cool. The BMP280 bay also has vents in the right wall. A
+  small notch at the top of each bay lets the wires through; plug it with a bit of foam
+  once wired.
+- **Heat:** the Pi's warm air leaves through vents in the top wall, the upper left wall and
+  the lid, above and away from the sensors.
+- **Button:** the 1490 button sits in a sleeve on the right wall, about mid-height. Its
+  actuator pokes out through a 4 mm hole with a small countersink, so it can be found by
+  touch from the side. A dab of hot glue behind the button holds it in the sleeve.
+
+## Assembly
+
+1. Melt the inserts in: 8 × M3 in the frame's back, 7 × M3 in the box's bosses,
+   8 × M2.5 in the Pi and HAT standoffs.
+2. Mount the Pi and the HAT. Turn the HAT so its ribbon socket faces the slot.
+3. Wire the sensors (see the wiring table in `TODO.md`, Phase 2), slide them into their
+   guides, then push the button into its sleeve from inside.
+4. Lay the frame face down on a towel. Drop in the mat (bevel towards the front), then
+   the panel, face down, with the ribbon at the top and inside the gap in the mat's
+   locating fence.
+5. Put foam tape or felt on the plate where the panel will rest, feed the ribbon through
+   the slot without folding it sharply, and screw the plate to the frame (8 × M3 × 8).
+   Connect the ribbon to the HAT.
+6. Fit the lid (7 × M3 × 8 flat head), with the power cable in its notch.
+7. Hang it on two screws, 120 mm apart and level. From the front, the screws are 34 mm
+   below the top edge of the frame.
+
+## Changing the design
+
+Everything is in [`weatherbox_frame.scad`](weatherbox_frame.scad) (OpenSCAD 2021.01 or
+newer). The main settings are at the top: mat borders, moulding width and depth, box
+depth, board widths and insert sizes. The moulding profile is `frame_profile()`.
+
+```sh
+openscad -D 'part="frame"' -o stl/frame.stl weatherbox_frame.scad   # frame, mat, carrier, lid
+./render_previews.sh       # re-exports all STLs and renders the images (needs xvfb-run)
+```
+
+## Sources
+
+- Waveshare [7.5inch e-Paper HAT manual](https://www.waveshare.com/wiki/7.5inch_e-Paper_HAT_Manual):
+  raw panel 170.2 × 111.2 mm, active area 163.2 × 97.92 mm, driver HAT 65.0 × 30.2 mm.
+- [7.5" panel specification](https://www.mouser.com/datasheet/2/813/7.5in_ePaper-1670359.pdf):
+  outline, front-plane and active-area sizes, 1.18 mm thickness.
+- [Adafruit BMP280 (2651)](https://www.adafruit.com/products/2651): 19.2 × 17.9 × 2.9 mm.
+- [Adafruit tactile buttons (1490)](https://www.adafruit.com/products/1490): 6 × 6 mm body.
+- Raspberry Pi 3 Model B mechanical drawing: 85 × 56 mm, M2.5 holes 58 × 49 mm apart.
+- [Bambu Lab X2D specification](https://www.solidprint3d.co.uk/wp-content/uploads/2026/04/Bambu-Lab-X2D-3d-printer-specification.pdf):
+  256 × 256 × 260 mm with the main nozzle, 235.5 × 256 × 256 mm with both nozzles.
