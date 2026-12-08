@@ -17,7 +17,7 @@ import time
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import display, geocode, icons, netctl, runtime_state, settings, weather as weather_source
+from . import display, extras, geocode, icons, netctl, runtime_state, settings, weather as weather_source
 
 CACHE_DIR = '/var/lib/epaper_clock'
 FONT_DIR = '/usr/share/fonts/truetype/dejavu'
@@ -284,6 +284,39 @@ def draw_messages(draw, messages):
         y += 6
 
 
+def extra_blocks(kind, lines):
+    # (text, bold, right-aligned) for each paragraph of the extra shown in the message box
+    if kind == 'forecast':
+        return [(lines[0], True, False)] + [(line, False, False) for line in lines[1:]]
+    if kind == 'word':
+        return [('Word of the day', False, False), (lines[0], True, False), (lines[1], False, False)]
+    if kind == 'quote':
+        return [(lines[0], False, False), (lines[1], False, True)]
+    return [(line, False, False) for line in lines]
+
+
+def layout_extra(draw, blocks, width, height, sizes=(26, 24, 22, 20)):
+    # The largest font size at which every paragraph fits the box; returns (size, lines)
+    for size in sizes:
+        out = []
+        for text, bold, right in blocks:
+            out += [(line, bold, right) for line in wrap(draw, text, font(size, bold), width)]
+        if len(out) * (size + 6) <= height:
+            return size, out
+    return size, out[:height // (size + 6)]
+
+
+def draw_extra(draw, kind, lines):
+    x0, y, x1, bottom = MESSAGE_BOX
+    size, out = layout_extra(draw, extra_blocks(kind, lines), x1 - x0, bottom - y)
+    for text, bold, right in out:
+        if right:
+            draw.text((x1, y), text, font=font(size, bold), fill=BLACK, anchor='ra')
+        else:
+            draw.text((x0, y), text, font=font(size, bold), fill=BLACK)
+        y += size + 6
+
+
 def build_frame(cfg, state, weather, indoor, messages, time_now):
     image = Image.new('1', (SCREEN_WIDTH, SCREEN_HEIGHT), WHITE)
     draw = ImageDraw.Draw(image)
@@ -296,7 +329,17 @@ def build_frame(cfg, state, weather, indoor, messages, time_now):
     else:
         draw_place_only(draw, cfg['place_name'] or cfg.get('city', ''))
     draw_indoor(draw, indoor)
-    draw_messages(draw, messages)
+    if messages:
+        draw_messages(draw, messages)
+    elif state['mode'] != 'hotspot':
+        # Nothing to report: the forecast, a word or quote of the day, or a personal message
+        try:
+            extra = extras.choose(weather, time_now)
+        except Exception:
+            logging.exception('Could not choose the message box extra')
+            extra = None
+        if extra:
+            draw_extra(draw, *extra)
     return image
 
 

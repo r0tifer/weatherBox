@@ -187,6 +187,18 @@ The time sits across the top (12-hour with °F, 24-hour with °C), the outdoor w
 middle and the indoor readings at the lower left. The lower right box shows status messages,
 such as "Weather as of 10:30" when the latest weather couldn't be fetched.
 
+When there is nothing to report, the box takes turns every 5 minutes between:
+
+- the forecast: today's high, low and chance of rain or snow, and the next sunrise or sunset
+  (from 6 PM it shows tomorrow's forecast)
+- a word of the day or a quote of the day, on alternate days, from
+  `epaper_station/data/daily.json`. Add or change entries there; keep quotes under about 90
+  characters so they fit.
+- a personal message instead of the word or quote, on dates listed in `personal.json`. Copy
+  `personal.example.json` to `personal.json`, write messages by date (`"12-25": "Merry
+  Christmas!"`), and run `install.sh` to copy it to the station (or edit
+  `/opt/epaper_clock/personal.json` directly).
+
 The screen is redrawn every minute, but only the part that changed is refreshed, so the clock
 ticks without the panel flashing. A full refresh (the panel flashes black and white for about
 4 seconds) runs when the station starts, when it switches to or from the hotspot screen, and
