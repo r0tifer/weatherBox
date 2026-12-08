@@ -280,6 +280,10 @@ the bench spike and the on-Pi checks below pass.
 - [x] Remove `waveshare_epaper.py`, `DHT_PIN`, the UART and DHT test stubs, and the
       `load_pic` notes in `render.py`.
 - [x] README: new parts list, wiring, mounting notes and the button's new pin. Photos still to add.
+- [ ] Optional, instead of the tissue box: print and fit the picture-frame wall case in
+      `enclosure/` (see `enclosure/README.md`). Its panel ribbon is at the top, so set
+      `rotate_180` to `true` in the settings. Print the mat first to check the window against
+      the panel.
 
 **Testing**
 - [x] Unit: frame comparison (no change → no update; only the clock changed → partial refresh
