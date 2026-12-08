@@ -33,8 +33,15 @@ DEFAULTS = {
     'hotspot_psk': '',
     'admin_password_hash': '',
     'secret_key': '',
-    'button_gpio': 17,
+    'button_gpio': 27,
+    'partial_refresh': True,       # redraw the clock without flashing (see display.py)
+    'full_refresh_minutes': 60,    # a full refresh clears ghosting this often
+    'rotate_180': False,           # for a case that mounts the panel with its ribbon at the top
 }
+
+# GPIO pins (BCM) used by the 7.5" display HAT and the I2C sensors; the button can't use them
+RESERVED_GPIO = (2, 3, 8, 10, 11, 17, 18, 24, 25)
+OLD_BUTTON_GPIO = 17  # the button's pin before the 7.5" display, whose RST now uses it
 
 _lock = threading.Lock()
 
@@ -95,6 +102,11 @@ def _load_unlocked():
     if 'owm_api_key' in data:
         del data['owm_api_key']
         changed = True
+    # GPIO 17 is the display's RST since the 7.5" display; the button moved to GPIO 27
+    if data['button_gpio'] == OLD_BUTTON_GPIO:
+        data['button_gpio'] = DEFAULTS['button_gpio']
+        changed = True
+
     if data['latitude'] is None and data.get('city') and not data['location_migration']:
         data['location_migration'] = 'pending'
         changed = True

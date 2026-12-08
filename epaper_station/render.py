@@ -1,45 +1,56 @@
 # -*- coding:utf-8 -*-
 
-# Draws the time, outdoor weather and indoor temperature/humidity on the e-paper display.
+# Draws the time, outdoor weather and indoor readings on the 7.5" e-paper display.
 # Run once per minute from cron (see deploy/epaper_clock.cron) as
 #   python3 -m epaper_station.render
-# The station manager also runs it
-# straight away when the network state changes. While the station runs its WiFi hotspot, the
-# weather section is replaced with instructions for joining it.
+# The station manager also runs it straight away when the network state changes. While the
+# station runs its WiFi hotspot, the weather section is replaced with instructions for joining
+# it. The screen is drawn here as an 800x480 Pillow image; display.py decides whether the
+# panel needs a partial refresh, a full refresh or nothing.
 
 import datetime
 import fcntl
 import json
+import logging
 import os
 import time
-import logging
 
-try:
-    import Adafruit_DHT
-except ImportError:
-    Adafruit_DHT = None  # library missing: show "Sensor error" instead of a blank screen
+from PIL import Image, ImageDraw, ImageFont
 
-from . import geocode, netctl, runtime_state, settings, weather as weather_source
-from .waveshare_epaper import (FONT_SIZE_32, FONT_SIZE_48, FONT_SIZE_64, MEM_FLASH, MEM_SD,
-                               ROTATION_180, Screen)
+from . import display, geocode, icons, netctl, runtime_state, settings, weather as weather_source
 
 CACHE_DIR = '/var/lib/epaper_clock'
+FONT_DIR = '/usr/share/fonts/truetype/dejavu'
 
 SCREEN_WIDTH = 800
-SCREEN_HEIGHT = 600
-DHT_PIN = 7
+SCREEN_HEIGHT = 480
+
+WEATHER_REFRESH = 600     # seconds; fetch weather at most this often, use the cache in between
+SENSOR_MAX_AGE = 300      # seconds; older indoor readings show "Sensor error"
+
+BLACK = 0
+WHITE = 255
 
 # Lower right box, used for status messages
-MESSAGE_X = 410
-MESSAGE_Y = 330
-MESSAGE_WIDTH = 380
-
-ICON_BITMAPS = weather_source.ICON_BITMAPS
+MESSAGE_BOX = (420, 334, 790, 474)
 
 # Each compass point covers 45 degrees, centred on its heading (N = 337.5 to 22.5)
 COMPASS_POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
 
-UNITS = {'imperial': {'temp': 'F', 'speed': 'MPH'}, 'metric': {'temp': 'C', 'speed': 'm/s'}}
+UNITS = {'imperial': {'temp': 'F', 'speed': 'mph'}, 'metric': {'temp': 'C', 'speed': 'm/s'}}
+
+_fonts = {}
+
+
+def font(size, bold=False):
+    key = (size, bold)
+    if key not in _fonts:
+        name = 'DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf'
+        try:
+            _fonts[key] = ImageFont.truetype(os.path.join(FONT_DIR, name), size)
+        except OSError:
+            _fonts[key] = ImageFont.load_default(size)  # fonts-dejavu-core missing
+    return _fonts[key]
 
 
 def cache_file():
@@ -49,6 +60,9 @@ def cache_file():
 def wind_direction(degrees):
     return COMPASS_POINTS[int(((degrees % 360) + 22.5) // 45) % 8]
 
+
+# ---------------------------------------------------------------------------------------------
+# Weather
 
 def fetch_weather(cfg):
     if cfg['latitude'] is None or cfg['longitude'] is None:
@@ -83,9 +97,16 @@ def load_cache(cfg):
 
 
 def get_weather(cfg, online):
+    """Returns (weather or None, time of a stale reading or None, error text)."""
     error = ''
     old_cfg = dict(cfg)
     migrated = False
+    if online and cfg['location_migration'] != 'pending':
+        # Weather changes slowly: reuse a recent reading instead of fetching every minute
+        weather, fetched = load_cache(cfg)
+        if weather is not None and isinstance(fetched, (int, float)) and \
+                0 <= time.time() - fetched < WEATHER_REFRESH:
+            return weather, None, ''
     if online:
         try:
             if cfg['location_migration'] == 'pending':
@@ -102,7 +123,9 @@ def get_weather(cfg, online):
             except OSError:
                 logging.exception('Could not save weather cache')
             return weather, None, ''
-        except (OSError, ValueError, netctl.NetError):
+        except Exception:
+            # Any failure here (including odd ones like a truncated HTTP response) must still
+            # leave a screen to draw
             logging.exception('Weather refresh failed')
             error = ('Choose your town in Settings.' if cfg['latitude'] is None
                      else 'Weather is unavailable. Try again later.')
@@ -124,106 +147,157 @@ def get_weather(cfg, online):
     return weather, fetched, error
 
 
-def read_indoor(units):
-    if Adafruit_DHT is None:
+# ---------------------------------------------------------------------------------------------
+# Indoor readings (published by the station service's sensor thread)
+
+def indoor_reading(state, units, now=None):
+    """Indoor readings in the display units, or None if there is no recent reading."""
+    now = time.time() if now is None else now
+    raw = state.get('sensors')
+    if not isinstance(raw, dict) or not isinstance(raw.get('time'), (int, float)) or \
+            not 0 <= now - raw['time'] <= SENSOR_MAX_AGE:
         return None
-    # read_retry returns None, None if every retry fails
-    humidity, temp_c = Adafruit_DHT.read_retry(Adafruit_DHT.DHT22, DHT_PIN)
-    if humidity is None or temp_c is None:
+    temp_c, humidity, pressure, co2 = (raw.get(k) for k in ('temp_c', 'humidity', 'pressure_hpa', 'co2'))
+    if temp_c is None and co2 is None:
         return None
     unit = UNITS[units]['temp']
-    temp = temp_c * 9 / 5 + 32 if unit == 'F' else temp_c
-    return {'temp': round(temp), 'humidity': round(humidity), 'unit': unit}
+    indoor = {'unit': unit, 'temp': None, 'humidity': None, 'co2': None, 'pressure': None}
+    if temp_c is not None:
+        indoor['temp'] = round(temp_c * 9 / 5 + 32 if unit == 'F' else temp_c)
+    if humidity is not None:
+        indoor['humidity'] = round(humidity)
+    if co2 is not None:
+        indoor['co2'] = int(co2)
+    if pressure is not None:
+        indoor['pressure'] = ('{:.2f} inHg'.format(pressure * 0.0295300) if units == 'imperial'
+                              else '{} hPa'.format(round(pressure)))
+    return indoor
 
 
-def draw_frame(screen):
-    # Draw frames to create separate segments for information display
-    line_y = 80
+# ---------------------------------------------------------------------------------------------
+# Drawing
 
-    # Top lines
-    screen.line(0, line_y, SCREEN_WIDTH, line_y)
-    screen.line(0, line_y + 1, SCREEN_WIDTH, line_y + 1)
-
-    # Bottom lines
-    screen.line(400, line_y + 235, SCREEN_WIDTH, line_y + 235)
-    screen.line(400, line_y + 236, SCREEN_WIDTH, line_y + 236)
-
-    # Vertical divider between the lower left and lower right boxes
-    screen.line(400, 315, 400, SCREEN_HEIGHT - 1)
-
-    # Divider above the indoor section
-    screen.line(0, 360, 300, 360)
-    screen.line(0, 370, 300, 370)
+def fit(draw, text, fnt, width):
+    # Shorten text with an ellipsis until it fits width pixels
+    if draw.textlength(text, font=fnt) <= width:
+        return text
+    while text and draw.textlength(text + '…', font=fnt) > width:
+        text = text[:-1]
+    return text.rstrip() + '…' if text else ''
 
 
-def draw_header(screen, time_now):
-    # Display time, date, and day of the week top section
-    clock_x = 0
-    clock_y = 10
+def wrap(draw, text, fnt, width):
+    lines, line = [], ''
+    for word in text.split():
+        candidate = (line + ' ' + word).strip()
+        if draw.textlength(candidate, font=fnt) <= width:
+            line = candidate
+        else:
+            if line:
+                lines.append(line)
+            line = fit(draw, word, fnt, width)
+    if line:
+        lines.append(line)
+    return lines
 
-    screen.set_en_font_size(FONT_SIZE_48)
-    screen.text(clock_x, clock_y, time_now.strftime('%A'))
-    screen.set_en_font_size(FONT_SIZE_64)
-    screen.text(clock_x + 230, clock_y, time_now.strftime('%I:%M %p'))
-    screen.set_en_font_size(FONT_SIZE_48)
-    screen.text(clock_x + 480, clock_y, time_now.strftime('%Y-%m-%d'))
+
+def draw_frame(draw):
+    draw.rectangle((0, 100, SCREEN_WIDTH, 101), fill=BLACK)
+    draw.rectangle((0, 322, SCREEN_WIDTH, 323), fill=BLACK)
+    draw.rectangle((404, 324, 405, SCREEN_HEIGHT), fill=BLACK)
 
 
-def draw_weather(screen, city, weather):
+def clock_text(time_now, units):
+    if units == 'imperial':
+        return time_now.strftime('%I:%M %p').lstrip('0')
+    return time_now.strftime('%H:%M')
+
+
+def draw_header(draw, time_now, units):
+    draw.text((20, 8), clock_text(time_now, units), font=font(76, True), fill=BLACK)
+    for y, text in ((14, time_now.strftime('%A')),
+                    (54, '{} {}'.format(time_now.strftime('%B'), time_now.day))):
+        draw.text((780, y), text, font=font(30), fill=BLACK, anchor='ra')
+
+
+def draw_weather(draw, place, weather):
     units = UNITS[weather['units']]
-
-    # Draw the weather icon on the screen in middle right section
-    bmp_name = ICON_BITMAPS.get(weather['icon'][:2])
-    if bmp_name:
-        screen.bitmap(500, 85, bmp_name)
-
-    # Populate middle section of display
-    screen.set_en_font_size(FONT_SIZE_64)
-    middle_x = 0
-    middle_y = 100
-
-    city = city.split(',')[0]
-    while city and screen.get_text_width(city, FONT_SIZE_64) > 480:
-        city = city[:-1]
-    screen.text(middle_x, middle_y, city)
-    screen.text(middle_x, middle_y + 65,
-                '{}{} {}%'.format(weather['temp'], units['temp'], weather['humidity']))
-    screen.text(middle_x, middle_y + 120, weather['description'])
-
-    # Populate lower left box with wind speed and direction
-    screen.set_en_font_size(FONT_SIZE_48)
-    wind_string = 'Wind {} {}'.format(weather['wind_speed'], units['speed'])
+    if weather['icon']:
+        icons.draw(draw, weather['icon'], 590, 112, 196)
+    draw.text((20, 112), fit(draw, place.split(',')[0], font(30, True), 550), font=font(30, True),
+              fill=BLACK)
+    temperature = '{}°{}'.format(weather['temp'], units['temp'])
+    draw.text((20, 150), temperature, font=font(80, True), fill=BLACK)
+    x = 40 + draw.textlength(temperature, font=font(80, True))
+    wind = 'Wind {} {}'.format(weather['wind_speed'], units['speed'])
     if weather['wind_deg'] is not None:
-        wind_string += ' ' + wind_direction(weather['wind_deg'])
-    screen.text(0, 295, wind_string)
+        wind += ' ' + wind_direction(weather['wind_deg'])
+    draw.text((x, 166), 'Humidity {}%'.format(weather['humidity']), font=font(28), fill=BLACK)
+    draw.text((x, 206), fit(draw, wind, font(28), 570 - x), font=font(28), fill=BLACK)
+    draw.text((20, 262), fit(draw, weather['description'], font(36), 560), font=font(36),
+              fill=BLACK)
 
 
-def draw_setup_panel(screen, cfg):
+def draw_place_only(draw, place):
+    draw.text((20, 112), fit(draw, (place or 'Weather station').split(',')[0], font(30, True), 760),
+              font=font(30, True), fill=BLACK)
+    draw.text((20, 170), 'No weather yet', font=font(40), fill=BLACK)
+
+
+def draw_setup_panel(draw, cfg):
     # Shown instead of the weather while the station runs its own WiFi hotspot
-    screen.set_en_font_size(FONT_SIZE_48)
-    screen.text(0, 100, 'WIFI SETUP')
-    screen.text(0, 150, 'Join: ' + cfg['hotspot_ssid'])
-    screen.text(0, 200, 'Password: ' + cfg['hotspot_psk'])
-    screen.text(0, 250, 'Open http://' + netctl.HOTSPOT_IP)
+    draw.text((20, 110), 'WiFi setup', font=font(36, True), fill=BLACK)
+    for i, line in enumerate(('1. Join WiFi: ' + cfg['hotspot_ssid'],
+                              '2. Password: ' + cfg['hotspot_psk'],
+                              '3. Open http://' + netctl.HOTSPOT_IP)):
+        draw.text((20, 165 + 48 * i), fit(draw, line, font(34), 760), font=font(34), fill=BLACK)
 
 
-def draw_indoor(screen, indoor):
-    screen.set_en_font_size(FONT_SIZE_48)
-    screen.text(0, 380, 'INDOOR')
+def draw_indoor(draw, indoor):
+    draw.text((20, 332), 'Indoor', font=font(26, True), fill=BLACK)
     if indoor is None:
-        screen.text(0, 435, 'Sensor error')
-    else:
-        screen.text(0, 435, 'Temp {}{}'.format(indoor['temp'], indoor['unit']))
-        screen.text(0, 485, 'Humidity {}%'.format(indoor['humidity']))
+        draw.text((20, 372), 'Sensor error', font=font(40), fill=BLACK)
+        return
+    main = []
+    if indoor['temp'] is not None:
+        main.append('{}°{}'.format(indoor['temp'], indoor['unit']))
+    if indoor['humidity'] is not None:
+        main.append('{}%'.format(indoor['humidity']))
+    draw.text((20, 366), '  '.join(main) or '—', font=font(50, True), fill=BLACK)
+    extra = []
+    if indoor['co2'] is not None:
+        extra.append('CO₂ {} ppm'.format(indoor['co2']))
+    if indoor['pressure'] is not None:
+        extra.append(indoor['pressure'])
+    draw.text((20, 432), fit(draw, '   '.join(extra), font(26), 370), font=font(26), fill=BLACK)
 
 
-def draw_messages(screen, messages):
-    screen.set_en_font_size(FONT_SIZE_32)
-    y = MESSAGE_Y
+def draw_messages(draw, messages):
+    x0, y, x1, bottom = MESSAGE_BOX
+    fnt = font(26)
     for message in messages:
-        if y + 32 > SCREEN_HEIGHT:
-            break
-        y = screen.wrap_text(MESSAGE_X, y, MESSAGE_WIDTH, message, FONT_SIZE_32, line_space=6)
+        for line in wrap(draw, message, fnt, x1 - x0):
+            if y + 30 > bottom:
+                return
+            draw.text((x0, y), line, font=fnt, fill=BLACK)
+            y += 32
+        y += 6
+
+
+def build_frame(cfg, state, weather, indoor, messages, time_now):
+    image = Image.new('1', (SCREEN_WIDTH, SCREEN_HEIGHT), WHITE)
+    draw = ImageDraw.Draw(image)
+    draw_frame(draw)
+    draw_header(draw, time_now, cfg['units'])
+    if state['mode'] == 'hotspot':
+        draw_setup_panel(draw, cfg)
+    elif weather:
+        draw_weather(draw, cfg['place_name'] or cfg.get('city', ''), weather)
+    else:
+        draw_place_only(draw, cfg['place_name'] or cfg.get('city', ''))
+    draw_indoor(draw, indoor)
+    draw_messages(draw, messages)
+    return image
 
 
 def render():
@@ -235,7 +309,7 @@ def render():
     weather, stale_since, error = get_weather(cfg, online)
     time.tzset()
     time_now = datetime.datetime.now()
-    indoor = read_indoor(cfg['units'])
+    indoor = indoor_reading(state, cfg['units'])
 
     messages = []
     if state['message']:
@@ -247,40 +321,23 @@ def render():
     if error and (not weather or cfg['latitude'] is None):
         messages.append(error)
 
-    screen = Screen('/dev/ttyAMA0')
-    screen.connect()
-    screen.handshake()
-
-    # Set where to retrieve images and font
-    screen.set_memory(MEM_FLASH)
-
-    # The following group of calls is only required when uploading new images or fonts
-    #screen.set_memory(MEM_SD)
-    #time.sleep(5)
-    #screen.load_pic()
-    #time.sleep(30)
-    # End of group
-
-    screen.clear()
-    screen.set_rotation(ROTATION_180)
-
-    draw_frame(screen)
-    draw_header(screen, time_now)
-    if state['mode'] == 'hotspot':
-        draw_setup_panel(screen, cfg)
-    elif weather:
-        draw_weather(screen, cfg['place_name'] or cfg.get('city', ''), weather)
-    draw_indoor(screen, indoor)
-    draw_messages(screen, messages)
-
-    screen.update()
-    screen.disconnect()
-
+    image = build_frame(cfg, state, weather, indoor, messages, time_now)
+    screen_mode = 'hotspot' if state['mode'] == 'hotspot' else 'normal'
+    if cfg.get('rotate_180'):
+        image = image.rotate(180)
+        screen_mode += '-rotated'  # turning rotation on or off forces a full refresh
+    try:
+        display.show(image, screen_mode, cfg)
+    except Exception:
+        logging.exception('Screen update failed')
+        error = error or 'Screen update failed. Check the display cable.'
     runtime_state.update(last_render=time.time(), last_error=error, indoor=indoor)
+    return image
 
 
 def main():
-    # Cron and the station manager can both start a render; only one may use the serial port
+    logging.basicConfig(level=logging.INFO, format='%(levelname)s %(name)s: %(message)s')
+    # Cron and the station manager can both start a render; only one may use the display
     with open(runtime_state.lock_file('render.lock'), 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         render()

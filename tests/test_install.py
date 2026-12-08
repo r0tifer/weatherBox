@@ -12,10 +12,13 @@ from tests import TESTS_DIR
 PROJECT_DIR = os.path.dirname(TESTS_DIR)
 INSTALL_SH = os.path.join(PROJECT_DIR, 'install.sh')
 
-# Trimmed versions of a stock Bookworm Pi 3 cmdline.txt and config.txt
+# Trimmed versions of a stock Bookworm Pi 3 cmdline.txt and config.txt (with the usual
+# commented-out interface lines, which don't count as switched on)
 CMDLINE = ('console=serial0,115200 console=tty1 root=PARTUUID=abcd-02 rootfstype=ext4 fsck.repair=yes '
            'rootwait quiet splash\n')
-CONFIG = ('dtparam=audio=on\n'
+CONFIG = ('#dtparam=i2c_arm=on\n'
+          '#dtparam=spi=on\n'
+          'dtparam=audio=on\n'
           'camera_auto_detect=1\n'
           'arm_64bit=1\n'
           '\n'
@@ -54,15 +57,15 @@ class ConfigureBootTest(unittest.TestCase):
     def test_fresh_pi(self):
         out, _ = self.configure()
         self.assertIn('CHANGED=1', out)
-        self.assertEqual(self.read('cmdline.txt'),
-                         'console=tty1 root=PARTUUID=abcd-02 rootfstype=ext4 fsck.repair=yes '
-                         'rootwait quiet splash\n')
+        self.assertEqual(self.read('cmdline.txt'), CMDLINE)  # the serial console is no longer touched
         config = self.read('config.txt')
         self.assertTrue(config.startswith(CONFIG))  # nothing existing is touched
         # New lines go under [all], not inside the [pi4] section that ended the file
         self.assertTrue(config.endswith('\n[all]\n# Added by the epaper_clock installer\n'
-                                        'enable_uart=1\ndtoverlay=disable-bt\n'))
-        self.assertEqual(len(self.backups()), 2)
+                                        'dtparam=spi=on\ndtparam=i2c_arm=on\n'))
+        self.assertNotIn('enable_uart', config)
+        self.assertEqual(self.backups(), [b for b in self.backups() if b.startswith('config.txt')])
+        self.assertEqual(len(self.backups()), 1)
 
     def test_second_run_changes_nothing(self):
         self.configure()
@@ -73,18 +76,14 @@ class ConfigureBootTest(unittest.TestCase):
         self.assertEqual(self.read('config.txt'), config)
         self.assertEqual(self.backups(), backups)
 
-    def test_existing_settings_are_respected(self):
-        self.write('cmdline.txt', 'console=tty1 root=PARTUUID=abcd-02 rootwait\n')
-        self.write('config.txt', 'enable_uart=0\ndtoverlay=pi3-disable-bt\n')
+    def test_upgrade_from_uart_display_install(self):
+        # An install for the old 4.3" UART display: its lines stay, SPI is switched on
+        old = 'dtparam=spi=off\ndtparam=i2c_arm=on\nenable_uart=1\ndtoverlay=disable-bt\n'
+        self.write('config.txt', old)
         out, _ = self.configure()
         self.assertIn('CHANGED=1', out)
-        self.assertEqual(self.read('config.txt'), 'enable_uart=1\ndtoverlay=pi3-disable-bt\n')
-        self.assertEqual(self.backups(), [b for b in self.backups() if b.startswith('config.txt')])
-
-    def test_spi_warning(self):
-        self.write('config.txt', CONFIG + 'dtparam=spi=on\n')
-        _, err = self.configure()
-        self.assertIn('SPI is enabled', err)
+        self.assertEqual(self.read('config.txt'),
+                         'dtparam=spi=on\ndtparam=i2c_arm=on\nenable_uart=1\ndtoverlay=disable-bt\n')
 
     def test_main_does_not_run_when_sourced(self):
         result = subprocess.run(['bash', '-c', 'source "$1"; echo sourced', 'test', INSTALL_SH],
@@ -149,7 +148,7 @@ class InstallAppTest(unittest.TestCase):
         self.assertTrue(module.startswith(self.dest))
 
     def test_service_and_cron_modules_import(self):
-        env = dict(os.environ, PYTHONPATH=os.path.join(TESTS_DIR, 'stubs'))
+        env = dict(os.environ)
         code = ('import importlib, sys\n'
                 'for name in sys.argv[1:]:\n'
                 '    print(importlib.import_module(name).__file__)')

@@ -36,6 +36,18 @@ class SettingsTest(TempStationTest):
         self.assertEqual(cfg['city'], 'Paris')
         self.assertNotIn('zip', cfg)
 
+    def test_button_moves_off_the_display_reset_pin(self):
+        with open(settings.CONFIG_FILE, 'w') as out_file:
+            json.dump({'button_gpio': 17}, out_file)
+        self.assertEqual(settings.load()['button_gpio'], 27)
+        settings.save(button_gpio=22)  # any other custom pin is kept
+        self.assertEqual(settings.load()['button_gpio'], 22)
+
+    def test_display_defaults(self):
+        cfg = settings.load()
+        self.assertEqual((cfg['button_gpio'], cfg['partial_refresh'], cfg['full_refresh_minutes'],
+                          cfg['rotate_180']), (27, True, 60, False))
+
     def test_save_rejects_unknown_keys(self):
         settings.save(units='metric')
         self.assertEqual(settings.load()['units'], 'metric')

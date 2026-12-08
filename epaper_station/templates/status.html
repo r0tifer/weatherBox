@@ -12,7 +12,9 @@
   <dt>Screen updated</dt>
   <dd>{{ last_render }}</dd>
   <dt>Indoor</dt>
-  <dd>{% if state.indoor %}{{ state.indoor.temp }}°{{ state.indoor.unit }}, {{ state.indoor.humidity }}% humidity{% else %}No reading{% endif %}</dd>
+  <dd>{% if state.indoor %}{% set i = state.indoor %}{% if i.temp is not none %}{{ i.temp }}°{{ i.unit }}{% endif %}{% if i.humidity is not none %}, {{ i.humidity }}% humidity{% endif %}{% if i.co2 is not none %}, CO₂ {{ i.co2 }} ppm{% endif %}{% if i.pressure %}, {{ i.pressure }}{% endif %}{% else %}No reading{% endif %}</dd>
+  <dt>Sensors</dt>
+  <dd>{% if state.sensors_found is none %}Starting{% elif state.sensors_found %}{{ state.sensors_found|join(', ') }}{% else %}None found{% endif %}</dd>
   {% if state.message %}<dt>Message</dt><dd>{{ state.message }}</dd>{% endif %}
   {% if state.last_error %}<dt>Last error</dt><dd class="error-text">{{ state.last_error }}</dd>{% endif %}
 </dl>
