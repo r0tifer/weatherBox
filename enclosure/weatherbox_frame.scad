@@ -80,7 +80,7 @@ lip      = 4;                        // how far the frame lip overlaps the mat
 title_text = "weatherBox";
 maker_text = "Michael Levesque";
 year_text  = "2026";
-emblem     = "snowflake";        // "snowflake", "pixel_cloud" or "none"
+emblem     = "pixel_cloud";       // "snowflake", "pixel_cloud" or "none"
 emblem_y   = 23;                 // centre of the emblem above the name
 
 // ---------------- Shadow box ----------------
@@ -367,7 +367,7 @@ digit_bitmaps = [
 module bitmap(rows, px) {
     for (r = [0 : len(rows) - 1], c = [0 : len(rows[r]) - 1])
         if (rows[r][c] == "#")
-            translate([c * px, -r * px]) square(px * 0.88);
+            translate([c * px, -r * px]) square(px + 0.01);  // solid pixels: gaps under 0.4 mm would not print
 }
 
 module pixel_cloud(px = 1.4, dpx = 1.0) {
