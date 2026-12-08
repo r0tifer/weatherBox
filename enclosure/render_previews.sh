@@ -13,3 +13,5 @@ r hero     "-160,-420,330,0,0,25"     "$P" hero
 r exploded "-260,-520,330,0,0,60"     "$P" exploded
 r back     "-160,-420,330,0,0,-20"    "$P" back
 r inside   "-120,-330,420,0,0,-20"    "$P" inside
+xvfb-run -a openscad -D 'part="lid"' --camera="0,-8,0,0,180,0,170" --projection=o \
+  --imgsize=1200,700 --colorscheme=Tomorrow -o renders/lid_text.png weatherbox_frame.scad

@@ -76,6 +76,11 @@ mould_w  = 20;                       // frame moulding width (front view)
 frame_d  = 16;                       // frame depth at the outer bead
 lip      = 4;                        // how far the frame lip overlaps the mat
 
+// Text debossed on the back of the lid
+title_text = "weatherBox";
+maker_text = "Michael Levesque";
+year_text  = "2026";
+
 // ---------------- Shadow box ----------------
 wall   = 2.4;
 plate_t = 3;
@@ -347,10 +352,15 @@ module lid() {
         // vents over the sensor bays
         for (b = [[scd_cx, 8], [bmp_cx, 8]]) translate([b[0], (-by + div_y) / 2, -1])
             linear_extrude(lid_t + 2) vent_row(b[1], 5, 22);
-        // name debossed on the wall side (mirrored so it reads from behind)
-        translate([0, -5, -eps]) linear_extrude(0.6) mirror([1, 0, 0])
-            text("weatherBox", size = 7, halign = "center", valign = "center",
+        // name and maker's mark debossed on the wall side (mirrored so they read from behind)
+        translate([0, 0, -eps]) linear_extrude(0.6) mirror([1, 0, 0]) {
+            text(title_text, size = 7, halign = "center", valign = "center",
                  font = "Liberation Sans:style=Bold");
+            translate([0, -13]) text(maker_text, size = 5, halign = "center", valign = "center",
+                 font = "Liberation Serif:style=Italic");
+            translate([0, -22]) text(year_text, size = 5, halign = "center", valign = "center",
+                 font = "Liberation Serif:style=Italic");
+        }
     }
 }
 
