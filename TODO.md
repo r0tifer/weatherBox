@@ -24,6 +24,28 @@ worse as features are added. Other phases are early because later features depen
 | 14 | Messages from family | Enjoyment |
 | 15 | Aurora forecast | Enjoyment |
 
+## Before Christmas 2026
+
+The station is a Christmas present, so only this much has to be done and proven before it is
+given away (about Dec 22). Everything else waits until after.
+
+1. Phase 0 on the Pi 3B (one evening).
+2. Phase 2, trimmed: see "Christmas scope" in Phase 2. If the 7.5" panel isn't drawing the
+   full screen by Dec 15, ship with the clock refreshing every 5 minutes instead of using
+   partial refresh.
+3. Two render fixes: catch every error around the weather fetch so a bad response can't stop
+   the screen from drawing (`render.get_weather` only catches `OSError`, `ValueError` and
+   `NetError` today, so `http.client.IncompleteRead` ends the run), and fetch weather every
+   10 to 15 minutes instead of every minute, using the cache in between.
+4. Remote help: install Tailscale (with the recipient's OK) and save an image of the finished
+   SD card. Cap the journal size or keep it in RAM.
+5. A 48-hour soak test in the closed box on another WiFi network (a phone hotspot works):
+   reboot it, turn the router off, pull the power.
+6. A hand-made version of the Phase 8 card: hotspot name and password, the web address, "hold
+   the button 5 seconds to change WiFi", "use Shut down on the Status page before unplugging",
+   and how to reach Mike. Ask the recipient whether their router has a 2.4 GHz network, because
+   the Pi 3B can't join 5 GHz-only WiFi.
+
 ---
 
 ## Ground rules for every phase
@@ -45,17 +67,21 @@ worse as features are added. Other phases are early because later features depen
 
 **Why first:** the WiFi hotspot, web app and automated installer have only been tested with
 fakes. Every later phase builds on them, so they have to be proven on real hardware first.
-This runs on the Pi 3B with the old 4.3" UART display, on the bench, before the
-Phase 2 hardware goes in. Bugs in the existing software are then never mixed up with bugs
-in the new display driver.
+This runs on the Raspberry Pi 3 Model B that goes in the gift, with the old 4.3" UART display
+if it is still on hand, on the bench, before the Phase 2 hardware goes in. Bugs in the
+existing software are then never mixed up with bugs in the new display driver.
+The Phase 2 code has replaced the 4.3" UART driver, so either run Phase 0 from commit `79a3351`
+(the last one with the old driver) or fold these checks into the Phase 2 bench test on the 7.5" panel.
 
 **Requirements**
-- The Raspberry Pi 3B with a fresh Raspberry Pi OS Bookworm image, the
-  Waveshare 4.3" UART display, and a momentary push button on GPIO 17. The button stays on
-  GPIO 17 for this phase only; Phase 2 moves it to GPIO 27.
-- The DHT22 is optional. It is replaced in Phase 2.
+- The Raspberry Pi 3 Model B V1.2 with a fresh Raspberry Pi OS image (Bookworm or newer), and
+  a momentary push button on GPIO 17. The button stays on GPIO 17 for this phase only;
+  Phase 2 moves it to GPIO 27.
+- The Waveshare 4.3" UART display if it is still on hand. Without it, skip the "screen shows"
+  checks and read the same messages on the web Status page instead.
+- The DHT22 is optional; it is replaced in Phase 2.
 - A phone, the home WiFi network, and a second WiFi network (or a phone hotspot) for testing.
-  The Pi 3B only has 2.4 GHz WiFi, so both networks must offer 2.4 GHz.
+  The Pi 3B's WiFi is 2.4 GHz only, so both networks need a 2.4 GHz band.
 
 **Steps**
 - [ ] Run `sudo ./install.sh --reboot` on a fresh image, and confirm the screen draws after the reboot.
@@ -132,25 +158,32 @@ library are also the station's least reliable part.
 **Depends on:** Phase 0 (the Pi 3B is proven with the existing software).
 
 **Status:** Software implemented and tested without Pi hardware (2026-10-25). The bench spike
-and the on-Pi checks are open until the parts arrive.
+and the on-Pi checks are open until the parts are wired up.
 
 **Requirements**
-- Parts (on hand): Raspberry Pi 3B, Waveshare 7.5" e-Paper HAT V2 (800×480, black and white,
-  SPI), Sensirion SCD41 on a breakout board (CO₂, temperature, humidity; I²C address 0x62) and
-  a BME280 breakout (temperature, humidity, pressure; I²C address 0x76 or 0x77). The Adafruit
-  SEN6x breakout is not used: it only fits the SEN66.
+- Parts (on hand, confirmed Dec 7):
+  - Raspberry Pi 3 Model B V1.2: 1 GB, WiFi 2.4 GHz only, micro-USB power.
+  - Waveshare 7.5" e-Paper HAT V2 (SKU 13504; 800×480, black and white, SPI). V2 is
+    confirmed on the panel.
+  - A generic blue SCD41 breakout (CO₂, temperature, humidity; I²C address 0x62).
+  - Adafruit BMP280 (product 2651): temperature and pressure only, **no humidity**. I²C
+    address 0x77 by default, 0x76 if SDO is tied to GND. Chip ID 0x58 (a BME280 would be 0x60).
+  - Adafruit tactile buttons (product 1490).
+  - Not used: the Adafruit SEN6x QT adapter (product 6331) and the JST GH 6-pin cable
+    (product 5754). They only fit Sensirion SEN6x modules.
 - Everything is wired, not stacked on the Pi, because the parts mount in different places in
   the wooden tissue box:
   - Panel behind the front-wall window. The window grows to the 163 × 98 mm display area; the
     panel outline is 170 × 111 mm, so measure the inside height of the front wall first. The
     driver board mounts on the back of the front wall next to the panel's ribbon, with the
     supplied 20 cm cable running to the Pi. Don't bend the ribbon sharply at the panel edge.
-  - Pi 3B in the floor notch (same 85 × 56 mm board as before). Use a 5V 2.5A micro-USB
-    supply. Drill a few vent holes near the Pi.
-  - SCD41 and BME280 together on a side wall, behind a few small vent holes to the room, as far
+  - Pi 3B in the floor notch (same 85 × 56 mm board as before). Use a good 5V 2.5A micro-USB
+    supply (the official one); a weak supply causes undervoltage resets and SD card
+    corruption. The existing power notch fits. Drill a few vent holes near the Pi.
+  - SCD41 and BMP280 together on a side wall, behind a few small vent holes to the room, as far
     from the Pi as the box allows (its heat raises the temperature reading). Keep tissue lint
-    off the sensor openings. Chain the two boards with a Qwiic/STEMMA QT cable if both have
-    the connector.
+    off the sensor openings. The SCD41 has no Qwiic/STEMMA QT socket, so wire the two
+    boards together.
 - Wiring (physical pin numbers):
 
   | Part      | Signal | Pi pin                      |
@@ -170,12 +203,13 @@ and the on-Pi checks are open until the parts arrive.
   | Sensors   | SCL    | 5 (GPIO 3)                  |
   | Button    |        | 13 (GPIO 27) and 14 (GND)   |
 
-  Check these against the labels on the driver board that arrives. The display's RST uses
+  Check these against the labels on the HAT's driver board. The display's RST uses
   GPIO 17, so **the button moves to GPIO 27**.
 - The SCD41 board (ACEIRMC, 4-pin header: GND, VDD, SCL, SDA) has no regulator and its
   10k pull-ups go to VDD, so power it from **3.3V only**. At 5V it would pull the Pi's SDA/SCL
-  pins to 5V. It has no Qwiic socket: solder the header or wires, and join it to the BME280's
-  four wires.
+  pins to 5V. It has no Qwiic socket: solder the header or wires, and join it to the BMP280's
+  four wires. The Adafruit BMP280 has its own regulator, but power it from 3.3V too so the
+  whole I²C bus stays at 3.3V.
 - Screen updates: the panel does a full refresh in about 4 s (it flashes), a fast refresh
   in 1.5 s and a partial refresh in 0.4 s (no flash). The clock still changes every minute,
   but only the areas that changed are redrawn with a partial refresh. A full refresh runs
@@ -188,12 +222,21 @@ and the on-Pi checks are open until the parts arrive.
   (with their licences), so the screen is the same on every install and in the tests, and
   icons scale to any size.
 - The panel is put to sleep after every update; Waveshare warns against leaving it powered.
-- Sensors: the BME280 gives the temperature and humidity shown on screen (it heats itself
-  less), plus pressure. The SCD41 gives CO₂, and is passed the BME280's pressure so its reading
-  is corrected for altitude. If the BME280 is missing, use the SCD41's temperature and
-  humidity; if the SCD41 is missing, show no CO₂ line. The SCD41 runs continuously
+- Sensors: the BMP280 gives the temperature shown on screen (it heats itself less than the
+  SCD41) and the pressure. The SCD41 gives CO₂ and humidity, and is passed the BMP280's
+  pressure so its CO₂ reading is corrected for altitude. The SCD41 measures humidity at its
+  own temperature, which runs warmer than the room, so its relative humidity reads low.
+  Correct it: work out the dew point from the SCD41's temperature and humidity (Magnus
+  formula), then the relative humidity at the BMP280's temperature. If the BMP280 is missing,
+  show the SCD41's own temperature and humidity and no pressure. If the SCD41 is missing, show
+  no CO₂ or humidity line. The SCD41 runs continuously
   (a reading every 5 s), so the long-running service owns the sensors, not the per-minute
   render run.
+- **Christmas scope:** the Pi 3B, the panel, both sensors, the 800×480 port of the current
+  layout and the installer changes are needed for the gift. The partial-refresh clock is
+  wanted but has a fallback: if the spike below fails or runs late, do a full refresh every
+  5 minutes and show the time without the flash every minute. The new icons can be simple
+  ones; Phase 9 redoes them.
 - Debian packages only, no pip: `python3-pil`, `python3-spidev`, `python3-smbus2`,
   `python3-gpiozero`, `python3-lgpio`, `i2c-tools`.
 
@@ -221,11 +264,16 @@ and the on-Pi checks are open until the parts arrive.
 - [x] Make new versions of the 9 weather icons, for example from the Weather Icons set (SIL
       OFL), and record their source and licence. As built: drawn as glyphs of the Weather
       Icons font (`render.ICONS`, day and night variants); see `epaper_station/assets/README.md`.
-- [x] Add `epaper_station/sensors.py`: small SCD41 and BME280 drivers on smbus2 (start/stop
-      periodic measurement, read with CRC check, set ambient pressure, forced recalibration,
-      automatic self-calibration on/off; BME280 forced-mode read with the datasheet
-      compensation), `detect()` and `read_indoor()` returning temperature, humidity, pressure
-      and CO₂, each possibly `None`. Move `render.read_indoor()` into it.
+- [ ] Add `epaper_station/sensors.py`: small SCD41 and BMP280 drivers on smbus2 (SCD41:
+      start/stop periodic measurement, read with CRC check, set ambient pressure, set
+      temperature offset, forced recalibration, automatic self-calibration on/off; BMP280:
+      check chip ID 0x58 at 0x77 then 0x76, forced-mode read with the datasheet
+      compensation), the dew-point humidity correction, `detect()` and `read_indoor()`
+      returning temperature, humidity, pressure and CO₂, each possibly `None`. Move `render.read_indoor()` into it.
+      As built: the SCD41 driver and a BME280/BMP280 driver (it reads the chip ID and skips
+      humidity on a BMP280) are done. Still to do: the dew-point humidity correction and the
+      SCD41 temperature offset; until then the screen shows the SCD41's own humidity, which
+      reads low.
 - [x] `manager.py`: a sensor thread that reads every 30 s and publishes the reading with a
       timestamp through `runtime_state`. `render.py` shows "Sensor error" when the reading is
       older than 5 minutes.
@@ -251,18 +299,20 @@ and the on-Pi checks are open until the parts arrive.
       after boot → full refresh), using a fake display that records calls.
 - [x] Unit: every screen state renders an 800×480 1-bit image, and every string fits its box
       (Pillow font metrics).
-- [x] Unit: SCD41 CRC (the datasheet example 0xBEEF → 0x92) and rejecting a bad CRC; BME280
-      compensation against the datasheet example; detection and fallbacks with fake I²C;
+- [ ] Unit: SCD41 CRC (the datasheet example 0xBEEF → 0x92) and rejecting a bad CRC; BMP280
+      compensation against the datasheet example (temperature 25.08 °C, pressure 100653 Pa);
+      the humidity correction (same temperature → unchanged; SCD41 5 °C warmer → higher
+      humidity at the BMP280's temperature); detection and fallbacks with fake I²C;
       a stale reading shows "Sensor error".
 - [x] Unit: settings migration from `button_gpio` 17 to 27, and refusing a display pin.
 - [x] Unit: the installer turns on SPI and I²C and no longer adds UART lines on a new install.
 - [ ] On Pi: the CO₂ sensor is a genuine SCD41. It returns a serial number, passes its
       built-in self-test, and answers a single-shot measurement, which only the SCD41 supports
       (an SCD40 doesn't). `sudo python3 -m epaper_station.sensors` runs all three.
-- [ ] On Pi: `i2cdetect -y 1` shows 0x62 and 0x76/0x77. For 24 h the clock changes every
+- [ ] On Pi: `i2cdetect -y 1` shows 0x62 and 0x77 (or 0x76). For 24 h the clock changes every
       minute without flashing, a full refresh runs once an hour, and ghosting stays acceptable.
 - [ ] On Pi, in the closed box: after 2 h the temperature is within ±1° of a reference
-      thermometer. CO₂ reads about 420–450 ppm next to an open window and rises when you
+      thermometer and the corrected humidity within ±5 % of a reference hygrometer. CO₂ reads about 420–450 ppm next to an open window and rises when you
       breathe near the vents.
 
 **Expected outcome:** a larger, sharper screen whose clock ticks without flashing, plus
