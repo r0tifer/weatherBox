@@ -5,9 +5,11 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 from tests import TESTS_DIR
+from epaper_station import updater
 
 PROJECT_DIR = os.path.dirname(TESTS_DIR)
 INSTALL_SH = os.path.join(PROJECT_DIR, 'install.sh')
@@ -113,13 +115,22 @@ class InstallAppTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.dest = os.path.join(self.tmp.name, 'epaper_clock')
         os.makedirs(os.path.join(self.dest, 'templates'))
+        # The package folder an install made before releases/ left behind
+        os.makedirs(os.path.join(self.dest, 'epaper_station'))
+        open(os.path.join(self.dest, 'epaper_station', 'old_module.py'), 'w').close()
         # Leftovers from an install made before the package layout
         open(os.path.join(self.dest, 'weather_time_render.py'), 'w').close()
         with open(os.path.join(self.dest, 'config.json'), 'w') as out_file:
             json.dump({'owm_api_key': 'kept', 'zip': '99654', 'city': 'Wasilla'}, out_file)
+        self.install()
+
+    def install(self):
         script = 'source "$1"; INSTALL_DIR="$2"; install_app "$3"'
         subprocess.run(['bash', '-c', script, 'test', INSTALL_SH, self.dest, PROJECT_DIR],
                        capture_output=True, text=True, check=True)
+
+    def releases(self):
+        return sorted(os.listdir(os.path.join(self.dest, 'releases')))
 
     def run_installed(self, code, *args, env=None):
         # cwd is the install folder, exactly like the service and cron job; the source tree
@@ -170,6 +181,80 @@ class InstallAppTest(unittest.TestCase):
         with open(os.path.join(self.dest, 'config.json')) as source:
             self.assertEqual(json.load(source), first)
 
+    def test_release_layout(self):
+        self.assertTrue(os.path.islink(os.path.join(self.dest, 'current')))
+        self.assertTrue(os.path.islink(os.path.join(self.dest, 'epaper_station')))
+        self.assertEqual(os.readlink(os.path.join(self.dest, 'epaper_station')), 'current/epaper_station')
+        self.assertFalse(os.path.exists(os.path.join(self.dest, 'epaper_station', 'old_module.py')))
+        [name] = self.releases()
+        self.assertTrue(name.startswith('dev-'))
+        release = os.path.join(self.dest, 'releases', name)
+        for part in ('install.sh', 'deploy/epaper-update.timer', 'config.example.json'):
+            self.assertTrue(os.path.exists(os.path.join(release, part)), part)
+        self.assertTrue(os.access(os.path.join(release, 'install.sh'), os.X_OK))
+        self.assertEqual(updater.current_release(self.dest), os.path.realpath(release))
+
+    def test_reinstall_switches_and_keeps_three_versions(self):
+        first = self.releases()[0]
+        for _ in range(4):
+            time.sleep(1.05)  # release folders are named by the second
+            self.install()
+        names = self.releases()
+        self.assertEqual(len(names), 3)
+        self.assertNotIn(first, names)
+        self.assertEqual(os.path.basename(updater.current_release(self.dest)), names[-1])
+        # Settings survive every switch
+        with open(os.path.join(self.dest, 'config.json')) as in_file:
+            self.assertEqual(json.load(in_file)['location_migration'], 'pending')
+
+    def test_switch_back_to_an_older_version(self):
+        old = os.path.join(self.dest, 'releases', self.releases()[0])
+        time.sleep(1.05)
+        self.install()
+        script = 'source "$1"; INSTALL_DIR="$2"; switch_release "$3"'
+        subprocess.run(['bash', '-c', script, 'test', INSTALL_SH, self.dest, old],
+                       capture_output=True, text=True, check=True)
+        self.assertEqual(updater.current_release(self.dest), os.path.realpath(old))
+        self.assertEqual(self.run_installed('import epaper_station.updater as u; print(u.__file__)')[0],
+                         os.path.join(self.dest, 'epaper_station', 'updater.py'))
+
+    def run_main(self, script_path, *args):
+        # main() with the steps that need root replaced by notes
+        script = ('source "$1"; INSTALL_DIR="$2"; LOG_FILE=/dev/null; shift 2\n'
+                  'check_system() { :; }\n'
+                  'install_packages() { echo "packages $*"; }\n'
+                  'configure_boot() { :; }\n'
+                  'boot_dir() { echo /nonexistent; }\n'
+                  'load_i2c_module() { :; }\n'
+                  'install_system_files() { echo "system files from $1"; }\n'
+                  'verify() { echo verify; }\n'
+                  'summary() { :; }\n'
+                  'main "$@"')
+        return subprocess.run(['bash', '-c', script, 'test', script_path, self.dest] + list(args),
+                              capture_output=True, text=True)
+
+    def test_update_and_activate_modes(self):
+        old = os.path.join(self.dest, 'releases', self.releases()[0])
+        time.sleep(1.05)
+        result = self.run_main(INSTALL_SH, '--update')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('packages 1', result.stdout)        # only missing packages
+        self.assertNotIn('verify', result.stdout)          # the updater does its own checks
+        self.assertEqual(len(self.releases()), 2)
+        self.assertNotEqual(updater.current_release(self.dest), os.path.realpath(old))
+
+        # Going back runs the old version's own installer
+        result = self.run_main(os.path.join(old, 'install.sh'), '--activate')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(updater.current_release(self.dest), os.path.realpath(old))
+        self.assertIn('system files from ' + old, result.stdout)
+        self.assertEqual(len(self.releases()), 2)
+
+        # --activate refuses to run from anywhere else
+        result = self.run_main(INSTALL_SH, '--activate')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(updater.current_release(self.dest), os.path.realpath(old))
+
     def test_deploy_files_use_the_package(self):
         with open(os.path.join(PROJECT_DIR, 'deploy', 'epaper-station.service')) as in_file:
             service = in_file.read()
@@ -178,6 +263,10 @@ class InstallAppTest(unittest.TestCase):
         with open(os.path.join(PROJECT_DIR, 'deploy', 'epaper_clock.cron')) as in_file:
             self.assertIn('cd /opt/epaper_clock && /usr/bin/python3 -m epaper_station.render',
                           in_file.read())
+        with open(os.path.join(PROJECT_DIR, 'deploy', 'epaper-update.service')) as in_file:
+            service = in_file.read()
+        self.assertIn('WorkingDirectory=/opt/epaper_clock\n', service)
+        self.assertIn('ExecStart=/usr/bin/python3 -m epaper_station.updater run\n', service)
 
 
 if __name__ == '__main__':

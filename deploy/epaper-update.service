@@ -1,0 +1,11 @@
+[Unit]
+Description=E-paper weather station: install a new release from GitHub if there is one
+Wants=network-online.target
+After=network-online.target epaper-station.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/epaper_clock
+ExecStart=/usr/bin/python3 -m epaper_station.updater run
+TimeoutStartSec=45min
+Nice=10

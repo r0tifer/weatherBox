@@ -37,6 +37,8 @@ DEFAULTS = {
     'partial_refresh': True,       # redraw the clock without flashing (see display.py)
     'full_refresh_minutes': 60,    # a full refresh clears ghosting this often
     'rotate_180': False,           # for a case that mounts the panel with its ribbon at the top
+    'auto_update': True,           # install new GitHub releases at night (see updater.py)
+    'update_repo': 'r0tifer/weatherBox',  # owner/name of the GitHub repository with the releases
 }
 
 # GPIO pins (BCM) used by the 7.5" display HAT and the I2C sensors; the button can't use them

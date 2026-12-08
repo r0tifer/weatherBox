@@ -292,3 +292,8 @@ def reboot():
 
 def shutdown():
     _run(['systemctl', 'poweroff'], check=False)
+
+
+def start_update():
+    # Starts the updater in the background (systemd runs one at a time)
+    _run(['systemctl', 'start', '--no-block', 'epaper-update.service'])
