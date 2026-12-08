@@ -80,6 +80,8 @@ lip      = 4;                        // how far the frame lip overlaps the mat
 title_text = "weatherBox";
 maker_text = "Michael Levesque";
 year_text  = "2026";
+emblem     = "snowflake";        // "snowflake", "pixel_cloud" or "none"
+emblem_y   = 23;                 // centre of the emblem above the name
 
 // ---------------- Shadow box ----------------
 wall   = 2.4;
@@ -325,6 +327,56 @@ module keyhole_cut() {
     }
 }
 
+// A snowflake drawn as circuit traces: six arms with side branches, each ending in a
+// solder pad, around a little chip. Lines are 1.2 mm so they engrave cleanly.
+module trace(a, b, w = 1.2) hull() { translate(a) circle(d = w, $fn = 16); translate(b) circle(d = w, $fn = 16); }
+module pad(d = 3.0, hole = 1.1) difference() { circle(d = d, $fn = 24); circle(d = hole, $fn = 16); }
+
+module circuit_snowflake(r = 14) {
+    for (k = [0 : 5]) rotate(k * 60 + 90) {
+        trace([3.6, 0], [r - 1.5, 0]);
+        translate([r, 0]) pad();
+        // branches with vias
+        for (s = [-1, 1]) {
+            trace([r * 0.45, 0], [r * 0.45 + 3.2, s * 3.2]);
+            translate([r * 0.45 + 3.2 + 0.9, s * (3.2 + 0.9)]) pad(2.2, 0.8);
+            trace([r * 0.72, 0], [r * 0.72 + 2.2, s * 2.2]);
+        }
+    }
+    // the chip in the middle, with a pin-1 dot
+    difference() {
+        rotate(45) square(5.2, center = true);
+        rotate(45) square(3.0, center = true);
+    }
+}
+
+// An 8-bit cloud raining ones and zeros.
+cloud_bitmap = [
+    ".......#####........",
+    ".....#########......",
+    "....###########.###.",
+    "..#################.",
+    ".###################",
+    "####################",
+    "####################",
+    ".##################."];
+digit_bitmaps = [
+    ["###", "#.#", "#.#", "#.#", "###"],   // 0
+    [".#.", "##.", ".#.", ".#.", "###"]];  // 1
+
+module bitmap(rows, px) {
+    for (r = [0 : len(rows) - 1], c = [0 : len(rows[r]) - 1])
+        if (rows[r][c] == "#")
+            translate([c * px, -r * px]) square(px * 0.88);
+}
+
+module pixel_cloud(px = 1.4, dpx = 1.0) {
+    translate([-10 * px, 14]) bitmap(cloud_bitmap, px);
+    for (d = [[-11, 0, 1], [-4, 0, 0], [3, 0, 1], [10, 0, 1],
+              [-7.5, 1, 0], [-0.5, 1, 1], [6.5, 1, 0]])
+        translate([d[0] - 1.5 * dpx, -1 - d[1] * 7.5]) bitmap(digit_bitmaps[d[2]], dpx);
+}
+
 module lid() {
     difference() {
         union() {
@@ -361,6 +413,10 @@ module lid() {
             translate([0, -22]) text(year_text, size = 5, halign = "center", valign = "center",
                  font = "Liberation Serif:style=Italic");
         }
+        if (emblem == "snowflake")
+            translate([0, emblem_y, -eps]) linear_extrude(0.6) mirror([1, 0, 0]) circuit_snowflake();
+        if (emblem == "pixel_cloud")
+            translate([0, emblem_y, -eps]) linear_extrude(0.6) mirror([1, 0, 0]) pixel_cloud();
     }
 }
 
