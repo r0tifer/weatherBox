@@ -19,7 +19,9 @@ DEFAULTS = {
     'scan_results': [],
     'last_render': None,
     'last_error': '',
-    'indoor': None,        # {'temp': .., 'humidity': .., 'unit': 'F'|'C'} from the last render
+    'indoor': None,        # {'temp', 'humidity', 'co2', 'pressure', 'unit'} shown by the last render
+    'sensors': None,       # {'temp_c', 'humidity', 'pressure_hpa', 'co2', 'time'} from the service
+    'sensors_found': None,  # names of the indoor sensors the service found, e.g. ['BMP280', 'SCD41']
     'last_connect': None,  # {'ssid', 'ok', 'reason': join|save|error, 'time'} from the last attempt
 }
 
