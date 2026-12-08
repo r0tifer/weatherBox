@@ -45,8 +45,8 @@ class SettingsTest(TempStationTest):
 
     def test_display_defaults(self):
         cfg = settings.load()
-        self.assertEqual((cfg['button_gpio'], cfg['partial_refresh'], cfg['full_refresh_minutes']),
-                         (27, True, 60))
+        self.assertEqual((cfg['button_gpio'], cfg['partial_refresh'], cfg['full_refresh_minutes'],
+                          cfg['rotate_180']), (27, True, 60, False))
 
     def test_save_rejects_unknown_keys(self):
         settings.save(units='metric')

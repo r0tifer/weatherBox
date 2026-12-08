@@ -192,11 +192,13 @@ ticks without the panel flashing. A full refresh (the panel flashes black and wh
 4 seconds) runs when the station starts, when it switches to or from the hotspot screen, and
 once an hour to clear ghosting. Weather is fetched every 10 minutes.
 
-Two settings in `config.json` tune this:
+Three settings in `config.json` tune the screen:
 
 - `full_refresh_minutes` (default 60): how often a full refresh clears ghosting.
 - `partial_refresh` (default `true`): set it to `false` if partial updates leave the panel
   garbled. The screen then only updates every 5 minutes, with a full refresh each time.
+- `rotate_180` (default `false`): turns the picture upside down, for a case that mounts the
+  panel with its ribbon cable at the top (such as the picture-frame case).
 
 ## Settings and secrets
 

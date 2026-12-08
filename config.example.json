@@ -7,5 +7,6 @@
   "wifi_country": "US",
   "button_gpio": 27,
   "partial_refresh": true,
-  "full_refresh_minutes": 60
+  "full_refresh_minutes": 60,
+  "rotate_180": false
 }

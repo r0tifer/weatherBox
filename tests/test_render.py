@@ -93,6 +93,18 @@ class RenderTest(TempStationTest):
         self.assertIn('21°C  45%', text)
         self.assertIn('CO₂ 640 ppm   1013 hPa', text)
 
+    def test_rotate_180(self):
+        fixed = mock.Mock(wraps=datetime)
+        fixed.datetime.now.return_value = datetime.datetime(2026, 12, 24, 10, 42)
+        with mock.patch.object(w, 'datetime', fixed):
+            w.main()
+            upright = self.shown[-1][0]
+            settings.save(rotate_180=True)
+            w.main()
+        rotated, mode = self.shown[-1]
+        self.assertEqual(mode, 'normal-rotated')
+        self.assertEqual(rotated.tobytes(), upright.rotate(180).tobytes())
+
     def test_clock_format_follows_units(self):
         moment = datetime.datetime(2026, 12, 24, 7, 5)
         self.assertEqual(w.clock_text(moment, 'imperial'), '7:05 AM')

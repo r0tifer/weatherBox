@@ -323,6 +323,9 @@ def render():
 
     image = build_frame(cfg, state, weather, indoor, messages, time_now)
     screen_mode = 'hotspot' if state['mode'] == 'hotspot' else 'normal'
+    if cfg.get('rotate_180'):
+        image = image.rotate(180)
+        screen_mode += '-rotated'  # turning rotation on or off forces a full refresh
     try:
         display.show(image, screen_mode, cfg)
     except Exception:
