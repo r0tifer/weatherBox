@@ -36,6 +36,28 @@ class SettingsTest(TempStationTest):
         self.assertEqual(cfg['city'], 'Paris')
         self.assertNotIn('zip', cfg)
 
+    def test_button_defaults_to_gpio_27(self):
+        self.assertEqual(settings.load()['button_gpio'], 27)
+
+    def test_button_moves_off_the_display_reset_pin(self):
+        # GPIO 17 was the button's pin before the 7.5" display, whose RST now uses it
+        with open(settings.CONFIG_FILE, 'w') as out_file:
+            json.dump({'button_gpio': 17}, out_file)
+        self.assertEqual(settings.load()['button_gpio'], 27)
+        with open(settings.CONFIG_FILE) as in_file:
+            self.assertEqual(json.load(in_file)['button_gpio'], 27)  # saved, not just reported
+
+    def test_button_on_any_reserved_pin_is_moved(self):
+        for pin in (2, 3, 8, 10, 11, 18, 24, 25):
+            with open(settings.CONFIG_FILE, 'w') as out_file:
+                json.dump({'button_gpio': pin}, out_file)
+            self.assertEqual(settings.load()['button_gpio'], 27, pin)
+
+    def test_other_custom_button_pin_is_kept(self):
+        with open(settings.CONFIG_FILE, 'w') as out_file:
+            json.dump({'button_gpio': 22}, out_file)
+        self.assertEqual(settings.load()['button_gpio'], 22)
+
     def test_save_rejects_unknown_keys(self):
         settings.save(units='metric')
         self.assertEqual(settings.load()['units'], 'metric')

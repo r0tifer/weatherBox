@@ -33,8 +33,13 @@ DEFAULTS = {
     'hotspot_psk': '',
     'admin_password_hash': '',
     'secret_key': '',
-    'button_gpio': 17,
+    'button_gpio': 27,
+    'display_rotate_180': False,  # for a panel mounted upside down; config.json only
 }
+
+# GPIO pins the display (SPI and its control lines) and the I²C sensors use; a button set to
+# one of these is moved to the default. GPIO 17 was the button's pin before the 7.5" display.
+RESERVED_PINS = {2, 3, 8, 10, 11, 17, 18, 24, 25}
 
 _lock = threading.Lock()
 
@@ -97,6 +102,10 @@ def _load_unlocked():
         changed = True
     if data['latitude'] is None and data.get('city') and not data['location_migration']:
         data['location_migration'] = 'pending'
+        changed = True
+
+    if data['button_gpio'] in RESERVED_PINS:
+        data['button_gpio'] = DEFAULTS['button_gpio']
         changed = True
 
     if not data['hotspot_ssid']:

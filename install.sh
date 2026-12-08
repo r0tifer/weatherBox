@@ -10,12 +10,11 @@
 INSTALL_DIR=/opt/epaper_clock
 LOG_FILE=/var/log/epaper_clock_install.log
 SERVICE=epaper-station.service
-DHT_GPIO=7       # DHT22 data pin (BCM); shared with SPI CE1
-BUTTON_GPIO=17   # force-hotspot button (BCM)
+BUTTON_GPIO=27   # force-hotspot button (BCM), physical pin 13
 
 APT_PACKAGES=(
-    python3-flask python3-waitress python3-gpiozero python3-lgpio python3-serial
-    python3-rpi.gpio python3-pip python3-dev build-essential
+    python3-flask python3-waitress python3-gpiozero python3-lgpio python3-pil
+    python3-spidev python3-smbus2 i2c-tools
     network-manager dnsmasq-base iw rfkill avahi-daemon cron
 )
 PACKAGE=epaper_station
@@ -44,7 +43,6 @@ check_system() {
     model=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null || echo unknown)
     say "Device: $model"
     case "$model" in
-        *"Raspberry Pi 5"*) warn "This installer is written for the Pi 3. On a Pi 5 the GPIO 14/15 UART also needs dtparam=uart0=on in config.txt." ;;
         *"Raspberry Pi"*) ;;
         *) warn "This does not look like a Raspberry Pi; boot configuration may not apply." ;;
     esac
@@ -59,7 +57,7 @@ boot_dir() {
 }
 
 # ---------------------------------------------------------------------------------------------
-# Boot configuration: free the PL011 UART on GPIO 14/15 for the display
+# Boot configuration: turn on SPI (the display) and I2C (the indoor sensors)
 
 backup_once() {
     local file=$1 done_file
@@ -71,32 +69,23 @@ backup_once() {
 }
 
 configure_boot() {
+    # Lines that an install for the old 4.3" UART display added (enable_uart, disable-bt) are
+    # harmless and left in place
     local dir=$1
-    local cmdline="$dir/cmdline.txt" config="$dir/config.txt"
-    local add=()
+    local config="$dir/config.txt"
+    local add=() param
 
-    [ -f "$cmdline" ] || die "$cmdline not found."
     [ -f "$config" ] || die "$config not found."
 
-    # The serial login console would talk over the display's pins
-    if grep -qE 'console=(serial0|ttyAMA0|ttyS0),[0-9]+' "$cmdline"; then
-        backup_once "$cmdline"
-        sed -i -E -e 's/console=(serial0|ttyAMA0|ttyS0),[0-9]+//g' -e 's/ +/ /g' \
-            -e 's/^ //' -e 's/ $//' "$cmdline"
-        say "Removed the serial console from $cmdline"
-        BOOT_CHANGED=1
-    fi
-
-    if grep -qE '^[[:space:]]*enable_uart=0' "$config"; then
-        backup_once "$config"
-        sed -i -E 's/^([[:space:]]*)enable_uart=0/\1enable_uart=1/' "$config"
-        say "Changed enable_uart=0 to enable_uart=1"
-        BOOT_CHANGED=1
-    fi
-    grep -qE '^[[:space:]]*enable_uart=1' "$config" || add+=("enable_uart=1")
-
-    # Bluetooth owns the full UART (ttyAMA0) unless it is disabled; WiFi is not affected
-    grep -qE '^[[:space:]]*dtoverlay=(pi3-)?disable-bt' "$config" || add+=("dtoverlay=disable-bt")
+    for param in spi i2c_arm; do
+        if grep -qE "^[[:space:]]*dtparam=$param=off" "$config"; then
+            backup_once "$config"
+            sed -i -E "s/^([[:space:]]*)dtparam=$param=off/\1dtparam=$param=on/" "$config"
+            say "Changed dtparam=$param=off to dtparam=$param=on"
+            BOOT_CHANGED=1
+        fi
+        grep -qE "^[[:space:]]*dtparam=$param=on" "$config" || add+=("dtparam=$param=on")
+    done
 
     if [ ${#add[@]} -gt 0 ]; then
         backup_once "$config"
@@ -110,18 +99,6 @@ configure_boot() {
         say "Added to $config: ${add[*]}"
         BOOT_CHANGED=1
     fi
-
-    if grep -qE '^[[:space:]]*dtparam=spi=on' "$config"; then
-        warn "SPI is enabled in $config. GPIO $DHT_GPIO (the DHT22 data pin) is SPI CE1, so indoor readings will fail. Remove dtparam=spi=on unless another device needs it."
-    fi
-}
-
-disable_serial_users() {
-    # Bluetooth's UART helper and any serial login prompts would hold the display's port
-    local unit
-    for unit in hciuart.service serial-getty@ttyAMA0.service serial-getty@serial0.service; do
-        systemctl disable --now "$unit" >/dev/null 2>&1 || true  # missing units are fine
-    done
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -132,12 +109,6 @@ install_packages() {
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
     apt-get install -y "${APT_PACKAGES[@]}"
-
-    if ! python3 -c 'import Adafruit_DHT' 2>/dev/null; then
-        say "Installing Adafruit_DHT"
-        pip3 install --break-system-packages Adafruit_DHT || \
-            warn "Adafruit_DHT failed to install; the indoor reading will show 'Sensor error'."
-    fi
 
     systemctl enable --now NetworkManager avahi-daemon cron >/dev/null
     systemctl is-active --quiet NetworkManager || die "NetworkManager is not running."
@@ -212,12 +183,17 @@ verify() {
     done
 
     if [ "$BOOT_CHANGED" -eq 0 ]; then
-        if [ ! -e /dev/ttyAMA0 ]; then
-            warn "/dev/ttyAMA0 does not exist; the display can't be reached."
-        elif [ -e /proc/device-tree/soc/serial@7e201000/status ] && \
-                [ "$(tr -d '\0' < /proc/device-tree/soc/serial@7e201000/status)" != "okay" ]; then
-            warn "The PL011 UART is not enabled; the display can't be reached."
-        fi
+        [ -e /dev/spidev0.0 ] || warn "/dev/spidev0.0 does not exist; the display can't be reached."
+        [ -e /dev/i2c-1 ] || warn "/dev/i2c-1 does not exist; the indoor sensors can't be reached."
+        # The service reads the sensors as soon as it starts
+        for i in $(seq 1 10); do
+            if station_python "import sys, time; from epaper_station import runtime_state; r = runtime_state.read()['indoor']; sys.exit(0 if r and time.time() - r['time'] < 60 else 1)" 2>/dev/null; then
+                say "Indoor sensors are reporting"
+                break
+            fi
+            [ "$i" -eq 10 ] && warn "No indoor sensor reading. Check the sensor wiring, then run: cd $INSTALL_DIR && sudo python3 -m epaper_station.sensors"
+            sleep 1
+        done
         if ! (cd "$INSTALL_DIR" && timeout 60 python3 -m epaper_station.render); then
             warn "The first screen refresh failed. Run: cd $INSTALL_DIR && sudo python3 -m epaper_station.render"
         fi
@@ -231,7 +207,7 @@ summary() {
     echo "    Hotspot name:      $(setting hotspot_ssid)"
     echo "    Hotspot password:  $(setting hotspot_psk)  (also your first admin login)"
     echo "    Web page:          http://$(hostname).local/"
-    echo "    Button:            GPIO $BUTTON_GPIO (pin 11) to GND, hold 5 seconds"
+    echo "    Button:            GPIO $BUTTON_GPIO (pin 13) to GND (pin 14), hold 5 seconds"
     echo "    Log of this run:   $LOG_FILE"
     if [ ${#WARNINGS[@]} -gt 0 ]; then
         echo ""
@@ -244,7 +220,7 @@ summary() {
             sleep 10
             systemctl reboot
         else
-            say "Boot configuration changed. Reboot to enable the display: sudo reboot"
+            say "Boot configuration changed. Reboot to enable the display and sensors: sudo reboot"
         fi
     fi
 }
@@ -267,7 +243,6 @@ main() {
 
     install_packages
     configure_boot "$(boot_dir)"
-    disable_serial_users
     install_app "$src"
     install_system_files "$src"
     verify

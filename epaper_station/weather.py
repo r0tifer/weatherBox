@@ -5,9 +5,6 @@ import urllib.parse
 import urllib.request
 
 URL = 'https://api.open-meteo.com/v1/forecast'
-ICON_BITMAPS = {'01': 'CLRSKY.BMP', '02': 'FWCLDS.BMP', '03': 'SCTCLDS.BMP',
-                '04': 'BRKCLD.BMP', '09': 'SHWR.BMP', '10': 'RAIN.BMP',
-                '11': 'THNDR.BMP', '13': 'SNOW.BMP', '50': 'MIST.BMP'}
 CONDITIONS = {0: ('01', 'Clear sky'), 1: ('02', 'Mainly clear'),
               2: ('03', 'Partly cloudy'), 3: ('04', 'Overcast')}
 for codes, icon, description in [((45, 48), '50', 'Fog'),

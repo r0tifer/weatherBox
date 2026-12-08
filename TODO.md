@@ -7,7 +7,7 @@ worse as features are added. Other phases are early because later features depen
 
 | Phase | Theme | Area |
 |------:|-------|------|
-| 0 | Validate the current build on the new Pi 4 | Foundation |
+| 0 | Validate the current build on the Pi 3B | Foundation |
 | 1 | Weather without an API key, plus town-name search | Setup |
 | 2 | New hardware: 7.5" display, CO₂ and pressure sensors | Hardware |
 | 3 | Plain-language status messages | Setup |
@@ -29,7 +29,7 @@ worse as features are added. Other phases are early because later features depen
 ## Ground rules for every phase
 
 - [ ] All existing tests still pass: `python3 -m unittest discover -s tests -t .`
-- [ ] New logic has unit tests that use the stubs in `tests/stubs/` and need no Pi hardware.
+- [ ] New logic has unit tests that use fakes (for example `tests/fake_i2c.py`) and need no Pi hardware.
 - [ ] The web app loads nothing from the internet (no CDNs), because the hotspot has no internet.
 - [ ] `install.sh` stays safe to run again, and it migrates existing installs: settings are
       kept and new keys get defaults in `epaper_station/settings.py` `DEFAULTS`.
@@ -41,21 +41,21 @@ worse as features are added. Other phases are early because later features depen
 
 ---
 
-## Phase 0: Validate the current build on the new Pi 4
+## Phase 0: Validate the current build on the Pi 3B
 
 **Why first:** the WiFi hotspot, web app and automated installer have only been tested with
 fakes. Every later phase builds on them, so they have to be proven on real hardware first.
-This runs on the new Pi 4 but with the old 4.3" UART display, on the bench, before the
+This runs on the Pi 3B with the old 4.3" UART display, on the bench, before the
 Phase 2 hardware goes in. Bugs in the existing software are then never mixed up with bugs
 in the new display driver.
 
 **Requirements**
-- The new Raspberry Pi 4 (1 GB is enough) with a fresh Raspberry Pi OS Bookworm image, the
+- The Raspberry Pi 3B with a fresh Raspberry Pi OS Bookworm image, the
   Waveshare 4.3" UART display, and a momentary push button on GPIO 17. The button stays on
   GPIO 17 for this phase only; Phase 2 moves it to GPIO 27.
-- The DHT22 is optional. `Adafruit_DHT` is expected not to recognise the Pi 4, so "Sensor error"
-  for the indoor reading is not a bug here. The sensor is replaced in Phase 2.
+- The DHT22 is optional. It is replaced in Phase 2.
 - A phone, the home WiFi network, and a second WiFi network (or a phone hotspot) for testing.
+  The Pi 3B only has 2.4 GHz WiFi, so both networks must offer 2.4 GHz.
 
 **Steps**
 - [ ] Run `sudo ./install.sh --reboot` on a fresh image, and confirm the screen draws after the reboot.
@@ -72,7 +72,7 @@ in the new display driver.
 **Testing**
 - [ ] Everything above passes. `journalctl -u epaper-station` shows no tracebacks.
 
-**Expected outcome:** a baseline proven on hardware. The known risk is the Pi 4's WiFi chip in
+**Expected outcome:** a baseline proven on hardware. The known risk is the Pi 3B's WiFi chip in
 hotspot mode (single radio, switching between hotspot and client); it is either confirmed
 working or logged as a bug.
 
@@ -129,10 +129,13 @@ night mode) depends on the display's size, fonts and refresh behaviour. Building
 4.3" UART display would mean doing them twice. The DHT22 and its unmaintained `Adafruit_DHT`
 library are also the station's least reliable part.
 
-**Depends on:** Phase 0 (the Pi 4 is proven with the existing software).
+**Depends on:** Phase 0 (the Pi 3B is proven with the existing software).
+
+**Status:** Software implemented and tested without Pi hardware (2026-10-25). The bench spike
+and the on-Pi checks are open until the parts arrive.
 
 **Requirements**
-- Parts (on hand): Raspberry Pi 4, Waveshare 7.5" e-Paper HAT V2 (800×480, black and white,
+- Parts (on hand): Raspberry Pi 3B, Waveshare 7.5" e-Paper HAT V2 (800×480, black and white,
   SPI), Sensirion SCD41 on a breakout board (CO₂, temperature, humidity; I²C address 0x62) and
   a BME280 breakout (temperature, humidity, pressure; I²C address 0x76 or 0x77). The Adafruit
   SEN6x breakout is not used: it only fits the SEN66.
@@ -142,8 +145,8 @@ library are also the station's least reliable part.
     panel outline is 170 × 111 mm, so measure the inside height of the front wall first. The
     driver board mounts on the back of the front wall next to the panel's ribbon, with the
     supplied 20 cm cable running to the Pi. Don't bend the ribbon sharply at the panel edge.
-  - Pi 4 in the floor notch (same 85 × 56 mm board as before). Use a 5V 3A USB-C supply; the
-    power notch may need widening for the USB-C plug. Drill a few vent holes near the Pi.
+  - Pi 3B in the floor notch (same 85 × 56 mm board as before). Use a 5V 2.5A micro-USB
+    supply. Drill a few vent holes near the Pi.
   - SCD41 and BME280 together on a side wall, behind a few small vent holes to the room, as far
     from the Pi as the box allows (its heat raises the temperature reading). Keep tissue lint
     off the sensor openings. Chain the two boards with a Qwiic/STEMMA QT cable if both have
@@ -179,9 +182,11 @@ library are also the station's least reliable part.
   when the station starts, when the screen switches between modes (normal, hotspot, notice),
   and once an hour to clear ghosting. Set the hourly default from Waveshare's notes on how
   many partial refreshes are allowed between full ones.
-- The whole screen is drawn on the Pi as an 800×480 black-and-white Pillow image, with
-  TrueType fonts (`fonts-dejavu-core`) and PNG icons in `assets/display/`. Nothing is stored on
-  the display. The icons only ever lived on the old display's SD card, so they are made new.
+- The whole screen is drawn on the Pi as an 800×480 black-and-white Pillow image. Nothing is
+  stored on the display. The icons only ever lived on the old display's SD card, so they are
+  made new. As built: DejaVu Sans and the Weather Icons font ship in `epaper_station/assets/`
+  (with their licences), so the screen is the same on every install and in the tests, and
+  icons scale to any size.
 - The panel is put to sleep after every update; Waveshare warns against leaving it powered.
 - Sensors: the BME280 gives the temperature and humidity shown on screen (it heats itself
   less), plus pressure. The SCD41 gives CO₂, and is passed the BME280's pressure so its reading
@@ -189,8 +194,8 @@ library are also the station's least reliable part.
   humidity; if the SCD41 is missing, show no CO₂ line. The SCD41 runs continuously
   (a reading every 5 s), so the long-running service owns the sensors, not the per-minute
   render run.
-- Debian packages only, no pip: `python3-pil`, `python3-spidev`, `python3-smbus2` (or
-  `python3-smbus`), `python3-gpiozero`, `python3-lgpio`, `fonts-dejavu-core`.
+- Debian packages only, no pip: `python3-pil`, `python3-spidev`, `python3-smbus2`,
+  `python3-gpiozero`, `python3-lgpio`, `i2c-tools`.
 
 **Steps**
 - [ ] Spike first, on the bench: the per-minute render runs from cron and puts the panel to
@@ -198,55 +203,62 @@ library are also the station's least reliable part.
       sleep with the previous frame resent as its base image. If it doesn't, keep the panel in
       standby between updates instead, or move rendering into the `epaper-station` service.
       Write the result here before continuing.
-- [ ] Vendor Waveshare's `epd7in5_V2.py` driver (keep its licence header) as
+- [x] Vendor Waveshare's `epd7in5_V2.py` driver (keep its licence header) as
       `epaper_station/epd7in5_v2.py`, using gpiozero/lgpio and spidev. Wrap it in
       `epaper_station/display.py` with `full(image)`, `partial(image, box)` and `sleep()`, so
-      tests can swap in a fake.
-- [ ] `render.py`: draw each screen into a Pillow image instead of sending UART commands.
+      tests can swap in a fake. As built: Waveshare's command sequences are kept, but the
+      data handling is rewritten (theirs inverts with Python's `~`, has operator-precedence
+      bugs in the partial window and always sends a full-screen buffer), and a stuck BUSY line
+      raises after 30 s instead of hanging the render.
+- [x] `render.py`: draw each screen into a Pillow image instead of sending UART commands.
       Keep the last frame in `/run/epaper_clock/last_frame.png` with a record of when the last
       full refresh ran. Compare the new frame with it: no change means no update, a changed
       area means a partial refresh of its bounding box, and a mode change or the hourly slot
       means a full refresh. The existing render lock stays.
-- [ ] Port the current layout to 800×480 (time strip, outdoor weather, indoor readings,
+- [x] Port the current layout to 800×480 (time strip, outdoor weather, indoor readings,
       message box), adding a CO₂ line ("CO₂ 640 ppm") and pressure. The hotspot screen and
       messages keep working. Phase 9 does the real redesign.
-- [ ] Make PNG versions of the 9 weather icons (the names in `weather.ICON_BITMAPS`), for
-      example from the Weather Icons set (SIL OFL), and record their source and licence in
-      `assets/display/README`.
-- [ ] Add `epaper_station/sensors.py`: small SCD41 and BME280 drivers on smbus2 (start/stop
+- [x] Make new versions of the 9 weather icons, for example from the Weather Icons set (SIL
+      OFL), and record their source and licence. As built: drawn as glyphs of the Weather
+      Icons font (`render.ICONS`, day and night variants); see `epaper_station/assets/README.md`.
+- [x] Add `epaper_station/sensors.py`: small SCD41 and BME280 drivers on smbus2 (start/stop
       periodic measurement, read with CRC check, set ambient pressure, forced recalibration,
       automatic self-calibration on/off; BME280 forced-mode read with the datasheet
       compensation), `detect()` and `read_indoor()` returning temperature, humidity, pressure
       and CO₂, each possibly `None`. Move `render.read_indoor()` into it.
-- [ ] `manager.py`: a sensor thread that reads every 30 s and publishes the reading with a
+- [x] `manager.py`: a sensor thread that reads every 30 s and publishes the reading with a
       timestamp through `runtime_state`. `render.py` shows "Sensor error" when the reading is
       older than 5 minutes.
-- [ ] Settings migration: `button_gpio` 17 becomes 27, because GPIO 17 is now the display's
+- [x] Settings migration: `button_gpio` 17 becomes 27, because GPIO 17 is now the display's
       RST. Any other custom pin is kept, but refuse pins the display or I²C use (2, 3, 8, 10,
       11, 17, 18, 24, 25).
-- [ ] Installer: turn on SPI (`dtparam=spi=on`) and I²C (`dtparam=i2c_arm=on`), install the
+- [x] Installer: turn on SPI (`dtparam=spi=on`) and I²C (`dtparam=i2c_arm=on`), install the
       packages above, and stop installing `pyserial` and `Adafruit_DHT`. Drop the SPI warning
       and stop adding the UART lines (`enable_uart`, `disable-bt`, console removal) on new
       installs. On upgraded installs leave existing UART lines in place; they are harmless.
-      Report the sensors it finds (`i2cdetect`-style probe) in the summary.
-- [ ] Remove `waveshare_epaper.py`, `DHT_PIN`, the UART and DHT test stubs, and the
+      Report the sensors it finds (`i2cdetect`-style probe) in the summary. As built: it
+      checks the service is publishing a sensor reading rather than probing the bus itself,
+      which would interrupt the SCD41's measurements; `python3 -m epaper_station.sensors`
+      is the full check.
+- [x] Remove `waveshare_epaper.py`, `DHT_PIN`, the UART and DHT test stubs, and the
       `load_pic` notes in `render.py`.
-- [ ] README: new parts list, wiring, mounting notes and photos, and the button's new pin.
+- [x] README: new parts list, wiring, mounting notes, and the button's new pin.
+- [ ] README: photos of the rebuilt box.
 
 **Testing**
-- [ ] Unit: frame comparison (no change → no update; only the clock changed → partial refresh
+- [x] Unit: frame comparison (no change → no update; only the clock changed → partial refresh
       of the clock box; hotspot ↔ normal → full refresh; hourly full refresh; no last frame
       after boot → full refresh), using a fake display that records calls.
-- [ ] Unit: every screen state renders an 800×480 1-bit image, and every string fits its box
+- [x] Unit: every screen state renders an 800×480 1-bit image, and every string fits its box
       (Pillow font metrics).
-- [ ] Unit: SCD41 CRC (the datasheet example 0xBEEF → 0x92) and rejecting a bad CRC; BME280
+- [x] Unit: SCD41 CRC (the datasheet example 0xBEEF → 0x92) and rejecting a bad CRC; BME280
       compensation against the datasheet example; detection and fallbacks with fake I²C;
       a stale reading shows "Sensor error".
-- [ ] Unit: settings migration from `button_gpio` 17 to 27, and refusing a display pin.
-- [ ] Unit: the installer turns on SPI and I²C and no longer adds UART lines on a new install.
+- [x] Unit: settings migration from `button_gpio` 17 to 27, and refusing a display pin.
+- [x] Unit: the installer turns on SPI and I²C and no longer adds UART lines on a new install.
 - [ ] On Pi: the CO₂ sensor is a genuine SCD41. It returns a serial number, passes its
       built-in self-test, and answers a single-shot measurement, which only the SCD41 supports
-      (an SCD40 doesn't).
+      (an SCD40 doesn't). `sudo python3 -m epaper_station.sensors` runs all three.
 - [ ] On Pi: `i2cdetect -y 1` shows 0x62 and 0x76/0x77. For 24 h the clock changes every
       minute without flashing, a full refresh runs once an hour, and ghosting stays acceptable.
 - [ ] On Pi, in the closed box: after 2 h the temperature is within ±1° of a reference

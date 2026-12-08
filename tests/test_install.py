@@ -12,7 +12,7 @@ from tests import TESTS_DIR
 PROJECT_DIR = os.path.dirname(TESTS_DIR)
 INSTALL_SH = os.path.join(PROJECT_DIR, 'install.sh')
 
-# Trimmed versions of a stock Bookworm Pi 3 cmdline.txt and config.txt
+# Trimmed versions of a stock Bookworm Pi 4 cmdline.txt and config.txt
 CMDLINE = ('console=serial0,115200 console=tty1 root=PARTUUID=abcd-02 rootfstype=ext4 fsck.repair=yes '
            'rootwait quiet splash\n')
 CONFIG = ('dtparam=audio=on\n'
@@ -54,15 +54,16 @@ class ConfigureBootTest(unittest.TestCase):
     def test_fresh_pi(self):
         out, _ = self.configure()
         self.assertIn('CHANGED=1', out)
-        self.assertEqual(self.read('cmdline.txt'),
-                         'console=tty1 root=PARTUUID=abcd-02 rootfstype=ext4 fsck.repair=yes '
-                         'rootwait quiet splash\n')
+        self.assertEqual(self.read('cmdline.txt'), CMDLINE)  # the serial console is no concern now
         config = self.read('config.txt')
         self.assertTrue(config.startswith(CONFIG))  # nothing existing is touched
         # New lines go under [all], not inside the [pi4] section that ended the file
         self.assertTrue(config.endswith('\n[all]\n# Added by the epaper_clock installer\n'
-                                        'enable_uart=1\ndtoverlay=disable-bt\n'))
-        self.assertEqual(len(self.backups()), 2)
+                                        'dtparam=spi=on\ndtparam=i2c_arm=on\n'))
+        self.assertNotIn('enable_uart', config)
+        self.assertNotIn('disable-bt', config)
+        self.assertEqual(self.backups(), [b for b in self.backups() if b.startswith('config.txt')])
+        self.assertEqual(len(self.backups()), 1)
 
     def test_second_run_changes_nothing(self):
         self.configure()
@@ -74,17 +75,29 @@ class ConfigureBootTest(unittest.TestCase):
         self.assertEqual(self.backups(), backups)
 
     def test_existing_settings_are_respected(self):
-        self.write('cmdline.txt', 'console=tty1 root=PARTUUID=abcd-02 rootwait\n')
-        self.write('config.txt', 'enable_uart=0\ndtoverlay=pi3-disable-bt\n')
+        self.write('config.txt', 'dtparam=spi=off\ndtparam=i2c_arm=on\n')
         out, _ = self.configure()
         self.assertIn('CHANGED=1', out)
-        self.assertEqual(self.read('config.txt'), 'enable_uart=1\ndtoverlay=pi3-disable-bt\n')
-        self.assertEqual(self.backups(), [b for b in self.backups() if b.startswith('config.txt')])
+        self.assertEqual(self.read('config.txt'), 'dtparam=spi=on\ndtparam=i2c_arm=on\n')
 
-    def test_spi_warning(self):
-        self.write('config.txt', CONFIG + 'dtparam=spi=on\n')
-        _, err = self.configure()
-        self.assertIn('SPI is enabled', err)
+    def test_upgraded_install_keeps_its_uart_lines(self):
+        # Lines a 4.3" UART-display install added are harmless and stay
+        old = CONFIG + '\n[all]\n# Added by the epaper_clock installer\nenable_uart=1\ndtoverlay=disable-bt\n'
+        self.write('config.txt', old)
+        self.configure()
+        config = self.read('config.txt')
+        self.assertTrue(config.startswith(old))
+        self.assertTrue(config.endswith('dtparam=spi=on\ndtparam=i2c_arm=on\n'))
+
+    def test_packages(self):
+        result = subprocess.run(['bash', '-c', 'source "$1"; echo "${APT_PACKAGES[@]}"', 'test',
+                                 INSTALL_SH], capture_output=True, text=True, check=True)
+        packages = result.stdout.split()
+        for needed in ('python3-pil', 'python3-spidev', 'python3-smbus2', 'python3-gpiozero',
+                       'python3-lgpio', 'i2c-tools'):
+            self.assertIn(needed, packages)
+        for gone in ('python3-serial', 'python3-pip', 'build-essential'):
+            self.assertNotIn(gone, packages)
 
     def test_main_does_not_run_when_sourced(self):
         result = subprocess.run(['bash', '-c', 'source "$1"; echo sourced', 'test', INSTALL_SH],
@@ -131,6 +144,10 @@ class InstallAppTest(unittest.TestCase):
     def test_layout(self):
         self.assertTrue(os.path.isfile(os.path.join(self.dest, 'epaper_station', 'templates', 'wifi_wizard.html')))
         self.assertTrue(os.path.isfile(os.path.join(self.dest, 'config.example.json')))
+        for asset in ('DejaVuSans.ttf', 'DejaVuSans-Bold.ttf', 'weathericons-regular.ttf',
+                      'DejaVu-LICENSE.txt', 'WeatherIcons-OFL.txt'):
+            self.assertTrue(os.path.isfile(os.path.join(self.dest, 'epaper_station', 'assets', asset)),
+                            asset)
         self.assertFalse(os.path.exists(os.path.join(self.dest, 'weather_time_render.py')))
         self.assertFalse(os.path.exists(os.path.join(self.dest, 'templates')))
 
@@ -149,13 +166,21 @@ class InstallAppTest(unittest.TestCase):
         self.assertTrue(module.startswith(self.dest))
 
     def test_service_and_cron_modules_import(self):
-        env = dict(os.environ, PYTHONPATH=os.path.join(TESTS_DIR, 'stubs'))
         code = ('import importlib, sys\n'
                 'for name in sys.argv[1:]:\n'
                 '    print(importlib.import_module(name).__file__)')
         files = self.run_installed(code, 'epaper_station.manager', 'epaper_station.render',
-                                   'epaper_station.weather', 'epaper_station.geocode', env=env)
+                                   'epaper_station.weather', 'epaper_station.geocode',
+                                   'epaper_station.sensors', 'epaper_station.display')
         self.assertTrue(all(f.startswith(self.dest) for f in files), files)
+
+    def test_installed_copy_draws_with_its_own_fonts(self):
+        code = ('from epaper_station import render\n'
+                'c = render.Canvas(); c.text(0, 0, "CO₂ 641 ppm", 30)\n'
+                'print(render.ASSETS_DIR, c.texts[0][1][2] > 0)')
+        assets, drew = self.run_installed(code)
+        self.assertTrue(assets.startswith(self.dest))
+        self.assertEqual(drew, 'True')
 
     def test_fresh_install_has_no_preselected_town_and_repeat_keeps_secrets(self):
         os.unlink(os.path.join(self.dest, 'config.json'))

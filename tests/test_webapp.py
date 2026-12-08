@@ -294,14 +294,24 @@ class WebAppTest(TempStationTest):
         self.assertEqual(self.client.post('/settings/search', data={'town': 'Wasilla'}).status_code, 400)
         self.geo.search.assert_not_called()
 
+    def test_status_with_old_indoor_reading(self):
+        runtime_state.update(indoor={'temp_c': 21.3, 'humidity': 45.2, 'pressure_hpa': None,
+                                     'co2': None, 'time': time.time() - 600})
+        self.set_admin_password()
+        page = self.client.get('/status', environ_base=LAN_CLIENT).get_data(as_text=True)
+        self.assertIn('No reading', page)
+
     def test_status_and_actions(self):
         runtime_state.update(mode='online', ip='192.168.1.50', ssid='Home',
-                             indoor={'temp': 70, 'humidity': 45, 'unit': 'F'})
+                             indoor={'temp_c': 21.3, 'humidity': 45.2, 'pressure_hpa': 1013.25,
+                                     'co2': 641, 'time': time.time()})
         self.set_admin_password()
         page = self.client.get('/status', environ_base=LAN_CLIENT).get_data(as_text=True)
         self.assertIn('Connected to Home', page)
         self.assertIn('weatherstation.local', page)
-        self.assertIn('70°F', page)
+        self.assertIn('70°F, 45% humidity', page)
+        self.assertIn('CO₂ 641 ppm', page)
+        self.assertIn('29.92 inHg', page)
         self.post('/action', {'name': 'refresh'}, form_page='/status')
         self.post('/action', {'name': 'force_hotspot'}, form_page='/status')
         self.assertEqual(self.renders, [1])

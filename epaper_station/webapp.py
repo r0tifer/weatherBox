@@ -12,7 +12,7 @@ import time
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import geocode, netctl, runtime_state, settings
+from . import geocode, netctl, runtime_state, sensors, settings
 
 HOTSPOT_SUBNET = '10.42.0.'
 LOGIN_ATTEMPTS = 5
@@ -283,7 +283,9 @@ def create_app(monitor, render, net=netctl, settings_mod=settings, state_mod=run
     def status():
         state = state_mod.read()
         last_render = state['last_render']
-        return render_template('status.html', state=state, cfg=settings_mod.load(),
+        cfg = settings_mod.load()
+        return render_template('status.html', state=state, cfg=cfg,
+                               indoor=sensors.for_display(state['indoor'], cfg['units']),
                                hostname=net.hostname(),
                                last_render=time.strftime('%Y-%m-%d %H:%M:%S',
                                                          time.localtime(last_render))

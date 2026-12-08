@@ -1,10 +1,11 @@
 # E-Paper Weather Clock
 
-A Raspberry Pi 3 with a Waveshare 4.3" e-Paper (UART) display that shows:
+A Raspberry Pi 3B with a Waveshare 7.5" e-Paper (SPI) display, built into a wooden tissue box,
+that shows:
 
-- the time
+- the time, ticking every minute without the screen flashing
 - outdoor weather from [Open-Meteo](https://open-meteo.com/) (no account or API key)
-- indoor temperature and humidity from a DHT22 sensor on GPIO 7
+- indoor temperature, humidity, CO₂ and air pressure from an SCD41 and a BME280 sensor
 
 It works over Ethernet or WiFi. With no working network it starts its own WiFi hotspot with a
 setup web page, so it can be moved to a new WiFi network without a keyboard or cable.
@@ -13,10 +14,12 @@ Requires Raspberry Pi OS Bookworm or newer (uses NetworkManager).
 
 ## Contents
 
+- [Parts](#parts)
 - [Wiring](#wiring)
-  - [E-Ink display](#e-ink-display-waveshare-43-uart)
-  - [Temperature / humidity sensor](#temperature--humidity-sensor-dht22)
+  - [E-Ink display](#e-ink-display-waveshare-75-v2)
+  - [Indoor sensors](#indoor-sensors-scd41-and-bme280)
   - [Button (optional)](#button-optional)
+- [Mounting in the box](#mounting-in-the-box)
 - [Install](#install)
 - [First run](#first-run)
 - [WiFi hotspot](#wifi-hotspot)
@@ -28,6 +31,19 @@ Requires Raspberry Pi OS Bookworm or newer (uses NetworkManager).
 - [Development](#development)
 - [Phase 1 hardware acceptance (pending)](#phase-1-hardware-acceptance-pending)
 
+## Parts
+
+| Part | Notes |
+|------|-------|
+| Raspberry Pi 3B | 5V 2.5A micro-USB power supply; 2.4 GHz WiFi only |
+| Waveshare 7.5" e-Paper HAT (V2), 800×480 black and white | used with its driver board and 20 cm cable, not stacked on the Pi |
+| Sensirion SCD41 breakout (4 pins: GND, VDD, SCL, SDA) | CO₂, temperature, humidity |
+| BME280 breakout | temperature, humidity, pressure |
+| Momentary push button (optional) | |
+
+Either sensor can be left out: without the BME280 the SCD41 gives temperature and humidity;
+without the SCD41 there is no CO₂ reading.
+
 ## Wiring
 
 Wire everything with the Pi powered off. Pin numbers below are the **physical pin numbers** on
@@ -37,69 +53,81 @@ the inside row and even pins along the outside (board edge) row.
 Pi header, pins used (looking down at the board, SD card end at the top):
 
 ```text
-          inside            outside
-    3.3V  [ 1] o   o [ 2]  5V          <- E-Ink 6 VCC
-          [ 3] o   o [ 4]
-          [ 5] o   o [ 6]  GND         <- E-Ink 5 GND
-          [ 7] o   o [ 8]  TXD         <- E-Ink 3 DIN
-    GND   [ 9] o   o [10]  RXD         <- E-Ink 4 DOUT
-  Button  [11] o   o [12]
-          [13] o   o [14]
-          [15] o   o [16]
-  DHT +   [17] o   o [18]
-          [19] o   o [20]
-          [21] o   o [22]
-          [23] o   o [24]
-  DHT -   [25] o   o [26]  GPIO 7      <- DHT OUT
+               inside            outside
+  E-Ink VCC  3.3V [ 1] o   o [ 2]
+  Sensor SDA      [ 3] o   o [ 4]
+  Sensor SCL      [ 5] o   o [ 6]
+                  [ 7] o   o [ 8]
+  Sensor GND  GND [ 9] o   o [10]
+  E-Ink RST       [11] o   o [12]  GPIO 18   <- E-Ink PWR
+  Button          [13] o   o [14]  GND       <- Button
+                  [15] o   o [16]
+  Sensor VIN 3.3V [17] o   o [18]  GPIO 24   <- E-Ink BUSY
+  E-Ink DIN       [19] o   o [20]  GND       <- E-Ink GND
+                  [21] o   o [22]  GPIO 25   <- E-Ink DC
+  E-Ink CLK       [23] o   o [24]  GPIO 8    <- E-Ink CS
 ```
 
-Pin 9 (GND) is for the optional button; see [Button](#button-optional).
+### E-Ink display (Waveshare 7.5" V2)
 
-### E-Ink display (Waveshare 4.3" UART)
+The panel's ribbon plugs into the Waveshare driver board. Connect the driver board to the Pi
+with the supplied cable, which ends in separate wires:
 
-The display connects to the Pi's serial port. Data crosses over: the display's input (DIN)
-goes to the Pi's transmit pin (TXD), and the display's output (DOUT) goes to the Pi's
-receive pin (RXD).
+| Driver board | Pi pin                  | Notes                                   |
+|--------------|-------------------------|-----------------------------------------|
+| VCC          | pin 1 (3.3V)            |                                         |
+| GND          | pin 20 (GND)            |                                         |
+| DIN          | pin 19 (GPIO 10, MOSI)  | SPI data                                |
+| CLK          | pin 23 (GPIO 11, SCLK)  | SPI clock                               |
+| CS           | pin 24 (GPIO 8, CE0)    |                                         |
+| DC           | pin 22 (GPIO 25)        |                                         |
+| RST          | pin 11 (GPIO 17)        |                                         |
+| BUSY         | pin 18 (GPIO 24)        |                                         |
+| PWR          | pin 12 (GPIO 18)        | only on newer driver boards; switches the panel's power |
 
-| E-Ink pin   | Wire\* | Pi pin            | Notes                    |
-|-------------|--------|-------------------|--------------------------|
-| 1 RST       | –      | not connected     | not used by this project |
-| 2 WAKE_UP   | –      | not connected     | not used by this project |
-| 3 DIN       | green  | pin 8 (TXD)       | Pi sends to display      |
-| 4 DOUT      | white  | pin 10 (RXD)      | display replies to Pi    |
-| 5 GND       | black  | pin 6 (GND)       |                          |
-| 6 VCC       | red    | pin 2 (5V)        |                          |
+Check these against the labels on your driver board; if they differ, go by the labels.
 
-\* Colours of the cable supplied with the display; go by the pin labels if yours differ.
+`install.sh` turns on SPI, and a reboot is needed before the display responds.
 
-> [!TIP]
-> If the screen stays blank, swap the DIN and DOUT wires first; it is the most common mistake.
+### Indoor sensors (SCD41 and BME280)
 
-`install.sh` frees the serial port for the display (see [Install](#install)), and a reboot is
-needed before the display responds.
+Both sensors share the Pi's I²C bus, so they connect to the same four pins. Join their wires
+(a small terminal strip works well), or chain them with a Qwiic/STEMMA QT cable if both
+boards have that socket.
 
-### Temperature / humidity sensor (DHT22)
+| Sensor pin  | Pi pin          | Notes                                                      |
+|-------------|-----------------|------------------------------------------------------------|
+| VDD / VIN   | pin 17 (3.3V)   | **3.3V only**, see below                                   |
+| GND         | pin 9 (GND)     |                                                            |
+| SDA         | pin 3 (GPIO 2)  |                                                            |
+| SCL         | pin 5 (GPIO 3)  |                                                            |
 
-The sensor board has three pins marked **+**, **OUT** and **-**.
+> [!WARNING]
+> Power the SCD41 board from 3.3V, never 5V. It has no voltage regulator and its pull-up
+> resistors connect to VDD, so at 5V it would put 5V on the Pi's SDA and SCL pins, which take
+> only 3.3V.
 
-| Sensor pin | Pi pin          | Notes                                                     |
-|------------|-----------------|-----------------------------------------------------------|
-| +          | pin 17 (3.3V)   | use 3.3V, not 5V: OUT must not go above 3.3V              |
-| OUT        | pin 26 (GPIO 7) | data; set by `DHT_PIN` in `epaper_station/render.py`      |
-| -          | pin 25 (GND)    |                                                           |
-
-Pins 25 and 26 sit side by side at the end of the inside and outside rows, so the OUT and -
-wires go next to each other. A bare 4-pin DHT22 (no board) also needs a 10k resistor
-between + and OUT; the 3-pin boards already have one.
-
-> [!IMPORTANT]
-> Leave SPI turned off: GPIO 7 is also SPI CE1 (`install.sh` warns if SPI is on).
+The SCD41 answers at I²C address 0x62 and the BME280 at 0x76 or 0x77.
+[Check the sensors](#troubleshooting) after wiring them.
 
 ### Button (optional)
 
-Momentary push button between pin 11 (GPIO 17) and pin 9 (GND). Hold for 5 seconds to start
+Momentary push button between pin 13 (GPIO 27) and pin 14 (GND). Hold for 5 seconds to start
 the hotspot. Change the pin with `button_gpio` in `config.json` (it takes the GPIO number,
-not the pin number).
+not the pin number). Pins the display or sensors use can't be chosen; the button moves back
+to GPIO 27.
+
+## Mounting in the box
+
+- **Display:** the panel sits behind the window in the front wall. The window matches the
+  visible area, 163 × 98 mm; the panel itself is 170 × 111 mm. Mount the driver board on the
+  back of the front wall next to the panel's ribbon, and don't bend the ribbon sharply at the
+  panel's edge. If the panel ends up upside down, set `"display_rotate_180": true` in
+  `config.json`.
+- **Pi:** in the floor notch. Drill a few vent holes near it; a Pi 3B gives off about 2 W.
+- **Sensors:** on a side wall behind a few small vent holes to the room, as far from the Pi
+  as the box allows, because its heat raises the temperature reading. Keep tissue lint off
+  the sensor openings.
 
 ## Install
 
@@ -112,25 +140,23 @@ sudo ./install.sh            # add --reboot to reboot automatically when needed
 The script does everything needed on a fresh Raspberry Pi OS install, and is safe to run
 again to update the station. It:
 
-- installs the packages (Flask, gpiozero, pyserial, NetworkManager pieces, Adafruit_DHT)
-- frees the serial port for the display: removes `console=serial0,115200` from
-  `cmdline.txt` and adds `enable_uart=1` and `dtoverlay=disable-bt` to `config.txt`
-  (Bluetooth has to be off on a Pi 3 so the display gets the full UART; WiFi still works).
-  Each file is backed up as `<file>.epaper-bak-<date>` before the first change.
-- disables hciuart and serial login prompts that would hold the port
+- installs the packages (Flask, gpiozero, Pillow, spidev, smbus2, i2c-tools, NetworkManager
+  pieces), all from Raspberry Pi OS, with nothing from pip
+- turns on SPI for the display and I²C for the sensors (`dtparam=spi=on` and
+  `dtparam=i2c_arm=on` in `config.txt`). The file is backed up as
+  `config.txt.epaper-bak-<date>` before the first change.
 - copies the station to `/opt/epaper_clock` and creates its settings
 - installs the `epaper-station` service (network monitor + web page), the cron job that
   redraws the screen every minute and the captive-portal DNS setting
-- checks the web page responds and, once the boot changes are active, draws the screen
+- checks the web page responds and, once the boot changes are active, that the sensors are
+  reporting, then draws the screen
 - prints the hotspot name and password; a log of the run is kept in
   `/var/log/epaper_clock_install.log`
 
-Reboot once after the first install so the serial port changes take effect.
+Reboot once after the first install so SPI and I²C are turned on.
 
-The script warns if SPI is enabled, because GPIO 7 (the DHT22 data pin) is also SPI CE1.
-The Adafruit_DHT sensor library is no longer maintained and may fail to install on newer
-releases; the screen then shows "Sensor error" for the indoor reading and everything else
-keeps working.
+If a sensor is missing or miswired, the screen shows "Sensor error" for the indoor reading and
+everything else keeps working.
 
 ## First run
 
@@ -181,7 +207,13 @@ hotspot password works again on the next login.
 
 ## Upgrading an existing station
 
-Run `install.sh` again. Existing passwords, units and other settings are retained. The old
+Run `install.sh` again. Existing passwords, units and other settings are retained.
+
+A station built with the 4.3" UART display and the DHT22 needs the new parts and wiring above.
+The button moves from GPIO 17 (pin 11) to GPIO 27 (pin 13), because the new display uses GPIO
+17; `config.json` is updated by itself, but the button wire has to be moved. The UART lines an
+earlier install added to `config.txt` (`enable_uart=1`, `dtoverlay=disable-bt`) are harmless
+and left in place. The old
 city and ZIP (including an existing `geo_ip.json`) are resolved when the station next has
 internet.
 
@@ -198,6 +230,9 @@ fresh install. Daily forecasts are fetched for later features but are not displa
 
 - Weather: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0)
 - Place data: [GeoNames](https://www.geonames.org/) via Open-Meteo
+- Fonts: [DejaVu](https://dejavu-fonts.github.io/) and
+  [Weather Icons](https://github.com/erikflowers/weather-icons) (SIL OFL 1.1), bundled in
+  `epaper_station/assets/` with their licences
 
 This setup uses the free API for personal, non-commercial use. Before selling a station or
 using it commercially, review the [Open-Meteo terms](https://open-meteo.com/en/terms) and
@@ -211,6 +246,12 @@ commercial use.
 | `sudo systemctl status epaper-station` | service state |
 | `sudo journalctl -u epaper-station -f` | network monitor and web app log |
 | `cd /opt/epaper_clock && sudo python3 -m epaper_station.render` | redraw the screen now |
+| `cd /opt/epaper_clock && sudo python3 -m epaper_station.sensors` | find the sensors, read them, and check the CO₂ sensor is a genuine SCD41 (serial number, 10 s self-test, single-shot reading) |
+| `sudo i2cdetect -y 1` | I²C addresses that answer: 62 is the SCD41, 76 or 77 the BME280 |
+
+If the screen stays blank, check the display wiring and that `/dev/spidev0.0` exists (SPI is
+on after the reboot). A wiring fault makes the render log "The display did not finish within
+30 s" rather than hang.
 
 ## Project layout
 
@@ -218,8 +259,11 @@ commercial use.
 install.sh                 deployment script (see Install)
 config.example.json        settings format; the real config.json is created on install
 epaper_station/            the Python package, run as python3 -m epaper_station.<module>
-  render.py                draws the e-paper screen (cron, every minute)
-  manager.py               service entry point: network monitor, button and web app
+  render.py                draws the screen as an image (cron, every minute)
+  display.py               sends it to the panel: partial update of what changed, or full
+  epd7in5_v2.py            SPI driver for the Waveshare 7.5" V2 panel
+  sensors.py               SCD41 and BME280 drivers; on-Pi sensor check
+  manager.py               service entry point: network monitor, sensor readings, button and web app
   network_monitor.py       decides when to run the WiFi hotspot
   netctl.py                NetworkManager (nmcli) and system commands
   webapp.py                management web app; templates/ and static/ hold its pages
@@ -227,9 +271,9 @@ epaper_station/            the Python package, run as python3 -m epaper_station.
   runtime_state.py         state shared between the service and render.py
   weather.py               Open-Meteo current weather and daily forecasts
   geocode.py               town search and legacy location resolution
-  waveshare_epaper.py      serial driver for the Waveshare 4.3" display
+  assets/                  fonts for text and weather icons, with their licences
 deploy/                    systemd unit, cron job and captive-portal DNS setting
-tests/                     unit tests; tests/stubs fakes the display and sensor libraries
+tests/                     unit tests; fakes stand in for the panel, I²C bus and network
 ```
 
 ## Development
@@ -240,6 +284,12 @@ Run the tests from this folder on any machine with Python 3 (no Pi hardware need
 python3 -m pip install -r requirements-dev.txt
 python3 -m unittest discover -s tests -t .
 ```
+
+## Phase 2 hardware acceptance (pending)
+
+The software for the new display and sensors is written and tested without hardware. Its
+on-Pi checks, starting with the partial-refresh bench test, are listed under Phase 2 in
+[TODO.md](TODO.md).
 
 ## Phase 1 hardware acceptance (pending)
 

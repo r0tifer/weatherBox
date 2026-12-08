@@ -19,7 +19,7 @@ DEFAULTS = {
     'scan_results': [],
     'last_render': None,
     'last_error': '',
-    'indoor': None,        # {'temp': .., 'humidity': .., 'unit': 'F'|'C'} from the last render
+    'indoor': None,        # {'temp_c', 'humidity', 'pressure_hpa', 'co2', 'time'} from the sensor thread
     'last_connect': None,  # {'ssid', 'ok', 'reason': join|save|error, 'time'} from the last attempt
 }
 
