@@ -33,7 +33,7 @@ given away (about Dec 22). Everything else waits until after.
 2. Phase 2, trimmed: see "Christmas scope" in Phase 2. If the 7.5" panel isn't drawing the
    full screen by Dec 15, ship with the clock refreshing every 5 minutes instead of using
    partial refresh.
-3. Two render fixes: catch every error around the weather fetch so a bad response can't stop
+3. Done: two render fixes. Catch every error around the weather fetch so a bad response can't stop
    the screen from drawing (`render.get_weather` only catches `OSError`, `ValueError` and
    `NetError` today, so `http.client.IncompleteRead` ends the run), and fetch weather every
    10 to 15 minutes instead of every minute, using the cache in between.
@@ -51,7 +51,7 @@ given away (about Dec 22). Everything else waits until after.
 ## Ground rules for every phase
 
 - [ ] All existing tests still pass: `python3 -m unittest discover -s tests -t .`
-- [ ] New logic has unit tests that use the stubs in `tests/stubs/` and need no Pi hardware.
+- [ ] New logic has unit tests that use fakes for the hardware and need no Pi.
 - [ ] The web app loads nothing from the internet (no CDNs), because the hotspot has no internet.
 - [ ] `install.sh` stays safe to run again, and it migrates existing installs: settings are
       kept and new keys get defaults in `epaper_station/settings.py` `DEFAULTS`.
@@ -155,6 +155,9 @@ library are also the station's least reliable part.
 
 **Depends on:** Phase 0 (the Pi 3B is proven with the existing software).
 
+**Status:** Software implemented and unit tested without Pi hardware (Dec 2026). Open until
+the bench spike and the on-Pi checks below pass.
+
 **Requirements**
 - Parts (on hand, confirmed Dec 7):
   - Raspberry Pi 3 Model B V1.2: 1 GB, WiFi 2.4 GHz only, micro-USB power.
@@ -234,60 +237,63 @@ library are also the station's least reliable part.
   `python3-smbus`), `python3-gpiozero`, `python3-lgpio`, `fonts-dejavu-core`.
 
 **Steps**
-- [ ] Spike first, on the bench: the per-minute render runs from cron and puts the panel to
+- [ ] Spike first, on the bench (on Pi): the per-minute render runs from cron and puts the panel to
       sleep in between. Check that a partial refresh still works after waking the panel from
       sleep with the previous frame resent as its base image. If it doesn't, keep the panel in
       standby between updates instead, or move rendering into the `epaper-station` service.
-      Write the result here before continuing.
-- [ ] Vendor Waveshare's `epd7in5_V2.py` driver (keep its licence header) as
+      Write the result here before continuing. *Software side done:* `display.py` writes the
+      previous frame into the controller's OLD buffer itself before each partial update, so
+      it doesn't depend on RAM surviving deep sleep. If that still misbehaves on the panel,
+      set `partial_refresh` to false in `config.json` (updates every 5 minutes, full refresh).
+- [x] Vendor Waveshare's `epd7in5_V2.py` driver (keep its licence header) as
       `epaper_station/epd7in5_v2.py`, using gpiozero/lgpio and spidev. Wrap it in
       `epaper_station/display.py` with `full(image)`, `partial(image, box)` and `sleep()`, so
       tests can swap in a fake.
-- [ ] `render.py`: draw each screen into a Pillow image instead of sending UART commands.
+- [x] `render.py`: draw each screen into a Pillow image instead of sending UART commands.
       Keep the last frame in `/run/epaper_clock/last_frame.png` with a record of when the last
       full refresh ran. Compare the new frame with it: no change means no update, a changed
       area means a partial refresh of its bounding box, and a mode change or the hourly slot
       means a full refresh. The existing render lock stays.
-- [ ] Port the current layout to 800×480 (time strip, outdoor weather, indoor readings,
+- [x] Port the current layout to 800×480 (time strip, outdoor weather, indoor readings,
       message box), adding a CO₂ line ("CO₂ 640 ppm") and pressure. The hotspot screen and
       messages keep working. Phase 9 does the real redesign.
-- [ ] Make PNG versions of the 9 weather icons (the names in `weather.ICON_BITMAPS`), for
-      example from the Weather Icons set (SIL OFL), and record their source and licence in
-      `assets/display/README`.
-- [ ] Add `epaper_station/sensors.py`: small SCD41 and BMP280 drivers on smbus2 (SCD41:
+- [x] Weather icons for the 9 conditions (the codes in `weather.ICON_BITMAPS`). Done as
+      Pillow drawings in `epaper_station/icons.py` instead of PNG files, so there are no icon
+      files or licences to track; Phase 9 replaces them with a designed set.
+- [x] Add `epaper_station/sensors.py`: small SCD41 and BMP280 drivers on smbus2 (SCD41:
       start/stop periodic measurement, read with CRC check, set ambient pressure, set
       temperature offset, forced recalibration, automatic self-calibration on/off; BMP280:
       check chip ID 0x58 at 0x77 then 0x76, forced-mode read with the datasheet
       compensation), the dew-point humidity correction, `detect()` and `read_indoor()`
       returning temperature, humidity, pressure and CO₂, each possibly `None`. Move `render.read_indoor()` into it.
-- [ ] `manager.py`: a sensor thread that reads every 30 s and publishes the reading with a
+- [x] `manager.py`: a sensor thread that reads every 30 s and publishes the reading with a
       timestamp through `runtime_state`. `render.py` shows "Sensor error" when the reading is
       older than 5 minutes.
-- [ ] Settings migration: `button_gpio` 17 becomes 27, because GPIO 17 is now the display's
+- [x] Settings migration: `button_gpio` 17 becomes 27, because GPIO 17 is now the display's
       RST. Any other custom pin is kept, but refuse pins the display or I²C use (2, 3, 8, 10,
       11, 17, 18, 24, 25).
-- [ ] Installer: turn on SPI (`dtparam=spi=on`) and I²C (`dtparam=i2c_arm=on`), install the
+- [x] Installer: turn on SPI (`dtparam=spi=on`) and I²C (`dtparam=i2c_arm=on`), install the
       packages above, and stop installing `pyserial` and `Adafruit_DHT`. Drop the SPI warning
       and stop adding the UART lines (`enable_uart`, `disable-bt`, console removal) on new
       installs. On upgraded installs leave existing UART lines in place; they are harmless.
       Report the sensors it finds (`i2cdetect`-style probe) in the summary.
-- [ ] Remove `waveshare_epaper.py`, `DHT_PIN`, the UART and DHT test stubs, and the
+- [x] Remove `waveshare_epaper.py`, `DHT_PIN`, the UART and DHT test stubs, and the
       `load_pic` notes in `render.py`.
-- [ ] README: new parts list, wiring, mounting notes and photos, and the button's new pin.
+- [x] README: new parts list, wiring, mounting notes and the button's new pin. Photos still to add.
 
 **Testing**
-- [ ] Unit: frame comparison (no change → no update; only the clock changed → partial refresh
+- [x] Unit: frame comparison (no change → no update; only the clock changed → partial refresh
       of the clock box; hotspot ↔ normal → full refresh; hourly full refresh; no last frame
       after boot → full refresh), using a fake display that records calls.
-- [ ] Unit: every screen state renders an 800×480 1-bit image, and every string fits its box
+- [x] Unit: every screen state renders an 800×480 1-bit image, and every string fits its box
       (Pillow font metrics).
-- [ ] Unit: SCD41 CRC (the datasheet example 0xBEEF → 0x92) and rejecting a bad CRC; BMP280
+- [x] Unit: SCD41 CRC (the datasheet example 0xBEEF → 0x92) and rejecting a bad CRC; BMP280
       compensation against the datasheet example (temperature 25.08 °C, pressure 100653 Pa);
       the humidity correction (same temperature → unchanged; SCD41 5 °C warmer → higher
       humidity at the BMP280's temperature); detection and fallbacks with fake I²C;
       a stale reading shows "Sensor error".
-- [ ] Unit: settings migration from `button_gpio` 17 to 27, and refusing a display pin.
-- [ ] Unit: the installer turns on SPI and I²C and no longer adds UART lines on a new install.
+- [x] Unit: settings migration from `button_gpio` 17 to 27, and refusing a display pin.
+- [x] Unit: the installer turns on SPI and I²C and no longer adds UART lines on a new install.
 - [ ] On Pi: the CO₂ sensor is a genuine SCD41. It returns a serial number, passes its
       built-in self-test, and answers a single-shot measurement, which only the SCD41 supports
       (an SCD40 doesn't).
