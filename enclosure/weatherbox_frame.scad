@@ -81,7 +81,7 @@ title_text = "weatherBox";
 maker_text = "Michael Levesque";
 year_text  = "2026";
 emblem     = "pixel_cloud";       // "snowflake", "pixel_cloud" or "none"
-emblem_y   = 23;                 // centre of the emblem above the name
+emblem_side = true;              // true: emblem left of the text; false: above it
 
 // ---------------- Shadow box ----------------
 wall   = 2.4;
@@ -377,6 +377,27 @@ module pixel_cloud(px = 1.4, dpx = 1.0) {
         translate([d[0] - 1.5 * dpx, -1 - d[1] * 7.5]) bitmap(digit_bitmaps[d[2]], dpx);
 }
 
+// The text block and emblem as seen from behind (x to the viewer's right).
+// The Pi's lid vents sit at the viewer's right, so the side-by-side layout
+// is shifted left to stay clear of them.
+module back_label() {
+    tx = emblem_side && emblem != "none" ? 8 : 0;     // text block centre
+    translate([tx, 0]) {
+        text(title_text, size = 7, halign = "center", valign = "center",
+             font = "Liberation Sans:style=Bold");
+        translate([0, -13]) text(maker_text, size = 5, halign = "center", valign = "center",
+             font = "Liberation Serif:style=Italic");
+        translate([0, -22]) text(year_text, size = 5, halign = "center", valign = "center",
+             font = "Liberation Serif:style=Italic");
+    }
+    // side: centred on the text block (y -24.5 .. +4); top: above it
+    epos = emblem_side ? (emblem == "snowflake" ? [-38, -10] : [-38, -11.5]) : [0, 23];
+    translate(epos) {
+        if (emblem == "snowflake") circuit_snowflake();
+        if (emblem == "pixel_cloud") pixel_cloud();
+    }
+}
+
 module lid() {
     difference() {
         union() {
@@ -404,19 +425,9 @@ module lid() {
         // vents over the sensor bays
         for (b = [[scd_cx, 8], [bmp_cx, 8]]) translate([b[0], (-by + div_y) / 2, -1])
             linear_extrude(lid_t + 2) vent_row(b[1], 5, 22);
-        // name and maker's mark debossed on the wall side (mirrored so they read from behind)
-        translate([0, 0, -eps]) linear_extrude(0.6) mirror([1, 0, 0]) {
-            text(title_text, size = 7, halign = "center", valign = "center",
-                 font = "Liberation Sans:style=Bold");
-            translate([0, -13]) text(maker_text, size = 5, halign = "center", valign = "center",
-                 font = "Liberation Serif:style=Italic");
-            translate([0, -22]) text(year_text, size = 5, halign = "center", valign = "center",
-                 font = "Liberation Serif:style=Italic");
-        }
-        if (emblem == "snowflake")
-            translate([0, emblem_y, -eps]) linear_extrude(0.6) mirror([1, 0, 0]) circuit_snowflake();
-        if (emblem == "pixel_cloud")
-            translate([0, emblem_y, -eps]) linear_extrude(0.6) mirror([1, 0, 0]) pixel_cloud();
+        // name, maker's mark and emblem debossed on the wall side. Laid out as seen
+        // from behind, then mirrored into the model's coordinates.
+        translate([0, 0, -eps]) linear_extrude(0.6) mirror([1, 0, 0]) back_label();
     }
 }
 
