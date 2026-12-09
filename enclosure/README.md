@@ -32,7 +32,7 @@ both nozzles, so print it in one colour on the main nozzle.
 
 | File | Colour | Orientation | Notes |
 |---|---|---|---|
-| `stl/frame.stl` | **Wood** | Back face down (as exported) | 0.12–0.16 mm layers for a smooth cove. No supports. The 4 mm lip over the mat overhangs; any sag is hidden behind the mat. |
+| `stl/frame.stl` | **Wood** | Back face down (as exported) | 0.12–0.16 mm layers for a smooth cove. **Needs supports under the lip**: the 4 mm lip over the mat overhangs the opening with nothing below it and sags into strands without them. Use tree(auto) supports, on build plate only; they form a ring inside the opening and snap off the hidden underside. Turn on Avoid crossing walls to cut stringing. |
 | `stl/mat.stl` | **White** | Front face down (as exported) | Textured PEI gives the mat a paper-like finish. The window bevel is 45°, so no supports. |
 | `stl/carrier.stl` | **Black** | Plate down (as exported) | Plate with the shadow box, standoffs, sensor bays and vents. No supports. |
 | `stl/lid.stl` | **Black** (or Grey) | Wall side down (as exported) | Keyhole hangers, vents, and "weatherBox / Michael Levesque / 2026" debossed 0.6 mm into the back beside a pixel-art cloud raining ones and zeros (`title_text`, `maker_text`, `year_text`; set `emblem` to `"snowflake"` for a circuit-board snowflake or `"none"`, and `emblem_side = false` to put it above the text). No supports. |
