@@ -46,15 +46,29 @@ pi_wd = 56;
 pi_holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]];
 pi_usb_x = 10.6;                     // micro-USB centre from the SD-card end
 
-// Waveshare e-Paper Driver HAT: 65 x 30.2 (Pi Zero footprint, holes 58 x 23)
-hat_l = 65;
-hat_wd = 30.2;
-hat_holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.7], [61.5, 26.7]];
+// Waveshare e-Paper driver board, measured by Mike (Dec 8): 65.4 x 30.4,
+// holes 60.57 x 26 centre to centre. It joins the panel's breakout board by
+// a 200 mm ribbon, so it can sit anywhere in the box.
+hat_l = 65.4;
+hat_wd = 30.4;
+hat_hx = 60.57;  hat_hy = 26;
+hat_holes = [for (i = [-1, 1], j = [-1, 1]) [hat_l / 2 + i * hat_hx / 2, hat_wd / 2 + j * hat_hy / 2]];
+
+// Panel breakout (FPC adapter) board, measured: 32 x 18, holes 27.54 x 13.5.
+// The panel's ribbon tail reaches 20.87 mm from the glass to this board, so it
+// mounts right under the ribbon slot.
+brk_l = 32;
+brk_wd = 18;
+brk_hx = 27.54;  brk_hy = 13.5;
+brk_holes = [for (i = [-1, 1], j = [-1, 1]) [brk_l / 2 + i * brk_hx / 2, brk_wd / 2 + j * brk_hy / 2]];
+brk_standoff = 4;
 
 // Sensor boards slide edge-first into card guides. Set these to the
 // width of YOUR boards (the edge that sits in the guides) + nothing.
-scd_board_w = 22.0;                  // generic blue SCD41 board: measure!
-bmp_board_w = 17.9;                  // Adafruit BMP280 2651: 19.2 x 17.9
+// Boards stand on edge in the guides; bw is the side across the guides, the
+// other side points towards the lid. Measured by Mike (Dec 8).
+scd_board_w = 21.6;                  // generic SCD41 board, 21.6 x 13.5
+bmp_board_w = 25.52;                 // Adafruit BMP280 2651 (STEMMA QT), 25.52 x 17.75
 board_t = 1.6;
 
 // Adafruit 1490 tactile button: 6 x 6 mm body, round actuator
@@ -119,7 +133,8 @@ screw_u = 7.5;                       // frame screws, from the outer edge
 
 // Layout inside the box (front view coordinates)
 pi_x0 = -90;  pi_y0 = -56;           // Pi stands upright, micro-USB faces left
-hat_x0 = -hat_l / 2;  hat_y0 = 29;   // HAT under the ribbon slot
+hat_x0 = 22;  hat_y0 = 2;             // driver board, middle right
+brk_x0 = -brk_l / 2;                 // breakout board, just under the ribbon slot
 div_y = -30;                         // top of the sensor chamber
 div_x = -22;                         // left side of the sensor chamber
 gap_x0 = 34;  gap_x1 = 46;           // double wall between SCD41 and BMP280
@@ -132,6 +147,7 @@ lid_screws = [[-bx + 3.5, -by + 3.5], [bx - 3.5, -by + 3.5], [-bx + 3.5, by - 3.
               [(gap_x0 + gap_x1) / 2, -by + 3.5]];
 keyholes = [[-60, 44], [60, 44]];    // 120 mm apart, centre of the big hole
 
+brk_y0 = pnl_top + 0.5 - 1 - brk_wd;    // top edge 1 mm below the ribbon slot
 Z_fb = lid_t + box_din + plate_t;    // assembly z of the frame's back face
 
 echo(str("Frame outer: ", outer_w, " x ", outer_h, " mm, depth from wall ",
@@ -230,6 +246,7 @@ module standoff(d_ins, h, od = 6.5) {
 
 function pi_pt(p) = [pi_x0 + p[1], pi_y0 + p[0]];   // Pi upright: long side vertical
 function hat_pt(p) = [hat_x0 + p[0], hat_y0 + p[1]];
+function brk_pt(p) = [brk_x0 + p[0], brk_y0 + p[1]];
 
 module card_guides(cx, bw) {
     // two posts with slots facing each other; the board slides in from the lid side
@@ -265,6 +282,8 @@ module carrier() {
                 standoff(m25_ins_d, pi_standoff + eps);
             for (p = hat_holes) translate(concat(hat_pt(p), plate_t - eps))
                 standoff(m25_ins_d, hat_standoff + eps);
+            for (p = brk_holes) translate(concat(brk_pt(p), plate_t - eps))
+                standoff(m25_ins_d, brk_standoff + eps, 5.5);
             // sensor chamber walls (full height, the lid closes them)
             translate([div_x - 1, div_y - 1, plate_t - eps]) cube([bx - div_x + 2, 2, box_din]);
             translate([div_x - 1, -by - eps, plate_t - eps]) cube([2, div_y - -by + 1, box_din]);
@@ -450,6 +469,7 @@ module electronics_dummy(z0) {
     color([0.1, 0.5, 0.2]) translate([pi_x0, pi_y0, z0 - pi_standoff - 1.4]) cube([pi_wd, pi_l, 1.4]);
     color([0.75, 0.75, 0.78]) translate([pi_x0 + 2, pi_y0 + pi_l - 21, z0 - pi_standoff - 1.4 - 16]) cube([53, 21, 16]);
     color([0.1, 0.3, 0.6]) translate([hat_x0, hat_y0, z0 - hat_standoff - 1.4]) cube([hat_l, hat_wd, 1.4]);
+    color([0.1, 0.3, 0.6]) translate([brk_x0, brk_y0, z0 - brk_standoff - 1.4]) cube([brk_l, brk_wd, 1.4]);
     color([0.1, 0.25, 0.6]) translate([scd_cx - scd_board_w / 2, board_y - 0.8, z0 - 20]) cube([scd_board_w, 1.6, 18]);
     color([0.2, 0.2, 0.2]) translate([bmp_cx - bmp_board_w / 2, board_y - 0.8, z0 - 20]) cube([bmp_board_w, 1.6, 18]);
 }
