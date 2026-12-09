@@ -292,8 +292,9 @@ module carrier() {
             // card guides
             card_guides(scd_cx, scd_board_w);
             card_guides(bmp_cx, bmp_board_w);
-            // button sleeve on the right wall
-            translate([bx - 7, btn_y - 5, zc - 5]) cube([7 + eps, 10, 10]);
+            // button sleeve on the right wall, built up from the plate so it
+            // needs no supports
+            translate([bx - 7, btn_y - 5, plate_t - eps]) cube([7 + eps, 10, zc + 5 - plate_t]);
             // cable tie anchor near the power notch
             translate([-bx + 2, -30, plate_t - eps]) difference() {
                 cube([6, 8, 6]);
