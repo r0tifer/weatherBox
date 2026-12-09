@@ -184,24 +184,24 @@ the bench spike and the on-Pi checks below pass.
     boards together.
 - Wiring (physical pin numbers):
 
-  | Part      | Signal | Pi pin                      |
-  |-----------|--------|-----------------------------|
-  | Display   | VCC    | 1 (3.3V)                    |
-  | Display   | GND    | 20                          |
-  | Display   | DIN    | 19 (GPIO 10, SPI MOSI)      |
-  | Display   | CLK    | 23 (GPIO 11, SPI SCLK)      |
-  | Display   | CS     | 24 (GPIO 8, SPI CE0)        |
-  | Display   | DC     | 22 (GPIO 25)                |
-  | Display   | RST    | 11 (GPIO 17)                |
-  | Display   | BUSY   | 18 (GPIO 24)                |
-  | Display   | PWR    | 12 (GPIO 18), if the board has it |
-  | Sensors   | VIN    | 17 (3.3V)                   |
-  | Sensors   | GND    | 9                           |
-  | Sensors   | SDA    | 3 (GPIO 2)                  |
-  | Sensors   | SCL    | 5 (GPIO 3)                  |
-  | Button    |        | 13 (GPIO 27) and 14 (GND)   |
+  | Part    | Signal  | Wire   | Pi pin                    |
+  |---------|---------|--------|---------------------------|
+  | Display | VCC     | Red    | 1 (3.3V)                  |
+  | Display | GND     | Black  | 20                        |
+  | Display | DIN     | Blue   | 19 (GPIO 10, SPI MOSI)    |
+  | Display | CLK     | Yellow | 23 (GPIO 11, SPI SCLK)    |
+  | Display | CS      | Orange | 24 (GPIO 8, SPI CE0)      |
+  | Display | DC      | Green  | 22 (GPIO 25)              |
+  | Display | RST     | White  | 11 (GPIO 17)              |
+  | Display | BUSY    | Purple | 18 (GPIO 24)              |
+  | Display | PWR     | Brown  | 12 (GPIO 18)              |
+  | Sensors | VIN/VDD | Red    | 17 (3.3V)                 |
+  | Sensors | GND     | Green  | 9                         |
+  | Sensors | SDA     | White  | 3 (GPIO 2)                |
+  | Sensors | SCL     | Yellow | 5 (GPIO 3)                |
+  | Button  |         |        | 13 (GPIO 27) and 14 (GND) |
 
-  Check these against the labels on the HAT's driver board. The display's RST uses
+  Wire colors match the bench build (README has the full tables). The display's RST uses
   GPIO 17, so **the button moves to GPIO 27**.
 - The SCD41 board (ACEIRMC, 4-pin header: GND, VDD, SCL, SDA) has no regulator and its
   10k pull-ups go to VDD, so power it from **3.3V only**. At 5V it would pull the Pi's SDA/SCL
