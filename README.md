@@ -161,6 +161,12 @@ Reboot once after the first install so SPI and I²C come on.
    town or city, pick the matching region/country, and press **Save settings**. The clock's
    time zone is set automatically. Choose °F/mph or °C/m/s and the WiFi country as needed.
 
+Until a town is chosen, the station guesses its location from its internet (IP) address, so
+a new station shows local weather and time straight away. The guess is often the internet
+provider's nearest city rather than the real town, so the screen says "Approximate location.
+Choose your town in Settings." until a town is picked. The guess is looked up at most once a
+day and is never saved as the town.
+
 Town search needs internet access from the station; the setup pages themselves work offline.
 Search choices expire after 30 minutes. Search again if a choice has expired.
 
@@ -237,6 +243,8 @@ fresh install. Daily forecasts are fetched for later features but are not displa
 
 - Weather: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0)
 - Place data: [GeoNames](https://www.geonames.org/) via Open-Meteo
+- Approximate location before a town is chosen: [ipapi.co](https://ipapi.co/), or
+  [ipwho.is](https://ipwho.is/) if that fails. They see the station's public IP address.
 
 This setup uses the free API for personal, non-commercial use. Before selling a station or
 using it commercially, review the [Open-Meteo terms](https://open-meteo.com/en/terms) and
