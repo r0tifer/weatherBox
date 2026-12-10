@@ -1,0 +1,5 @@
+{
+  "_about": "Copy to personal.json and add messages by date (MM-DD). On that day the station shows the message instead of the word or quote. install.sh copies personal.json to the station.",
+  "12-25": "Merry Christmas! Love, Mike",
+  "01-01": "Happy New Year!"
+}

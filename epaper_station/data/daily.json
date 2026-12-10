@@ -1,0 +1,1567 @@
+{
+  "_about": "Quotes and words shown on the station, one a day, alternating. Add or remove entries freely; keep quotes under about 90 characters so they fit the box.",
+  "quotes": [
+    [
+      "Well done is better than well said.",
+      "Benjamin Franklin"
+    ],
+    [
+      "Lost time is never found again.",
+      "Benjamin Franklin"
+    ],
+    [
+      "Nothing is so strong as gentleness, nothing so gentle as real strength.",
+      "Francis de Sales"
+    ],
+    [
+      "Our life is frittered away by detail. Simplify, simplify.",
+      "Henry David Thoreau"
+    ],
+    [
+      "Write it on your heart that every day is the best day in the year.",
+      "Ralph Waldo Emerson"
+    ],
+    [
+      "The only way to have a friend is to be one.",
+      "Ralph Waldo Emerson"
+    ],
+    [
+      "Adopt the pace of nature: her secret is patience.",
+      "Ralph Waldo Emerson"
+    ],
+    [
+      "Keep your face to the sunshine and you cannot see a shadow.",
+      "Helen Keller"
+    ],
+    [
+      "The best way to cheer yourself up is to try to cheer somebody else up.",
+      "Mark Twain"
+    ],
+    [
+      "Courage is resistance to fear, mastery of fear, not absence of fear.",
+      "Mark Twain"
+    ],
+    [
+      "No act of kindness, no matter how small, is ever wasted.",
+      "Aesop"
+    ],
+    [
+      "Slow and steady wins the race.",
+      "Aesop"
+    ],
+    [
+      "Waste no more time arguing what a good man should be. Be one.",
+      "Marcus Aurelius"
+    ],
+    [
+      "Not all those who wander are lost.",
+      "J. R. R. Tolkien"
+    ],
+    [
+      "Hope is the thing with feathers that perches in the soul.",
+      "Emily Dickinson"
+    ],
+    [
+      "We know what we are, but know not what we may be.",
+      "William Shakespeare"
+    ],
+    [
+      "Wisely and slow; they stumble that run fast.",
+      "William Shakespeare"
+    ],
+    [
+      "How far that little candle throws his beams! So shines a good deed in a weary world.",
+      "William Shakespeare"
+    ],
+    [
+      "Many hands make light work.",
+      "Proverb"
+    ],
+    [
+      "There's no place like home.",
+      "L. Frank Baum"
+    ],
+    [
+      "Act as if what you do makes a difference. It does.",
+      "William James"
+    ],
+    [
+      "If Winter comes, can Spring be far behind?",
+      "Percy Bysshe Shelley"
+    ],
+    [
+      "The woods are lovely, dark and deep, but I have promises to keep.",
+      "Robert Frost"
+    ],
+    [
+      "In three words I can sum up everything I've learned about life: it goes on.",
+      "Robert Frost"
+    ],
+    [
+      "The best time to plant a tree was 20 years ago. The second best time is now.",
+      "Proverb"
+    ],
+    [
+      "Fall seven times, stand up eight.",
+      "Japanese proverb"
+    ],
+    [
+      "A smooth sea never made a skilled sailor.",
+      "Proverb"
+    ],
+    [
+      "Every cloud has a silver lining.",
+      "Proverb"
+    ],
+    [
+      "There is no bad weather, only bad clothing.",
+      "Scandinavian saying"
+    ],
+    [
+      "A journey of a thousand miles begins with a single step.",
+      "Lao Tzu"
+    ],
+    [
+      "Nature does not hurry, yet everything is accomplished.",
+      "Lao Tzu"
+    ],
+    [
+      "Knowing others is intelligence; knowing yourself is true wisdom.",
+      "Lao Tzu"
+    ],
+    [
+      "He who has a why to live can bear almost any how.",
+      "Friedrich Nietzsche"
+    ],
+    [
+      "Laughter is the shortest distance between two people.",
+      "Victor Borge"
+    ],
+    [
+      "The more that you read, the more things you will know.",
+      "Dr. Seuss"
+    ],
+    [
+      "Today you are You, that is truer than true.",
+      "Dr. Seuss"
+    ],
+    [
+      "Imagination is more important than knowledge.",
+      "Albert Einstein"
+    ],
+    [
+      "Look deep into nature, and then you will understand everything better.",
+      "Albert Einstein"
+    ],
+    [
+      "Climb the mountains and get their good tidings.",
+      "John Muir"
+    ],
+    [
+      "In every walk with nature one receives far more than he seeks.",
+      "John Muir"
+    ],
+    [
+      "The mountains are calling and I must go.",
+      "John Muir"
+    ],
+    [
+      "There is a pleasure in the pathless woods.",
+      "Lord Byron"
+    ],
+    [
+      "A merry heart doeth good like a medicine.",
+      "Proverbs 17:22"
+    ],
+    [
+      "This too shall pass.",
+      "Persian adage"
+    ],
+    [
+      "Well begun is half done.",
+      "Aristotle"
+    ],
+    [
+      "We are what we repeatedly do.",
+      "Will Durant"
+    ],
+    [
+      "Real knowledge is to know the extent of one's ignorance.",
+      "Confucius"
+    ],
+    [
+      "After a storm comes a calm.",
+      "Proverb"
+    ],
+    [
+      "All the world's a stage, and all the men and women merely players.",
+      "William Shakespeare"
+    ],
+    [
+      "The course of true love never did run smooth.",
+      "William Shakespeare"
+    ],
+    [
+      "To thine own self be true.",
+      "William Shakespeare"
+    ],
+    [
+      "Some are born great, some achieve greatness, and some have greatness thrust upon 'em.",
+      "William Shakespeare"
+    ],
+    [
+      "Better three hours too soon than a minute too late.",
+      "William Shakespeare"
+    ],
+    [
+      "The fault, dear Brutus, is not in our stars, but in ourselves.",
+      "William Shakespeare"
+    ],
+    [
+      "Love all, trust a few, do wrong to none.",
+      "William Shakespeare"
+    ],
+    [
+      "Brevity is the soul of wit.",
+      "William Shakespeare"
+    ],
+    [
+      "Though she be but little, she is fierce.",
+      "William Shakespeare"
+    ],
+    [
+      "There is nothing either good or bad, but thinking makes it so.",
+      "William Shakespeare"
+    ],
+    [
+      "Early to bed and early to rise, makes a man healthy, wealthy, and wise.",
+      "Benjamin Franklin"
+    ],
+    [
+      "Haste makes waste.",
+      "Benjamin Franklin"
+    ],
+    [
+      "Little strokes fell great oaks.",
+      "Benjamin Franklin"
+    ],
+    [
+      "Hunger is the best pickle.",
+      "Benjamin Franklin"
+    ],
+    [
+      "Diligence is the mother of good luck.",
+      "Benjamin Franklin"
+    ],
+    [
+      "Fish and visitors stink after three days.",
+      "Benjamin Franklin"
+    ],
+    [
+      "Heaven is under our feet as well as over our heads.",
+      "Henry David Thoreau"
+    ],
+    [
+      "We need the tonic of wildness.",
+      "Henry David Thoreau"
+    ],
+    [
+      "It is never too late to give up our prejudices.",
+      "Henry David Thoreau"
+    ],
+    [
+      "A man is rich in proportion to the number of things which he can afford to let alone.",
+      "Henry David Thoreau"
+    ],
+    [
+      "Live in each season as it passes.",
+      "Henry David Thoreau"
+    ],
+    [
+      "Nothing great was ever achieved without enthusiasm.",
+      "Ralph Waldo Emerson"
+    ],
+    [
+      "The years teach much which the days never know.",
+      "Ralph Waldo Emerson"
+    ],
+    [
+      "Hitch your wagon to a star.",
+      "Ralph Waldo Emerson"
+    ],
+    [
+      "Every artist was first an amateur.",
+      "Ralph Waldo Emerson"
+    ],
+    [
+      "Finish each day and be done with it.",
+      "Ralph Waldo Emerson"
+    ],
+    [
+      "The earth laughs in flowers.",
+      "Ralph Waldo Emerson"
+    ],
+    [
+      "Very little is needed to make a happy life.",
+      "Marcus Aurelius"
+    ],
+    [
+      "The best revenge is to be unlike him who performed the injury.",
+      "Marcus Aurelius"
+    ],
+    [
+      "Loss is nothing else but change, and change is Nature's delight.",
+      "Marcus Aurelius"
+    ],
+    [
+      "While we are postponing, life speeds by.",
+      "Seneca"
+    ],
+    [
+      "As long as you live, keep learning how to live.",
+      "Seneca"
+    ],
+    [
+      "We suffer more often in imagination than in reality.",
+      "Seneca"
+    ],
+    [
+      "It is not the man who has too little, but the man who craves more, that is poor.",
+      "Seneca"
+    ],
+    [
+      "No man is free who is not master of himself.",
+      "Epictetus"
+    ],
+    [
+      "First say to yourself what you would be; and then do what you have to do.",
+      "Epictetus"
+    ],
+    [
+      "He who knows that enough is enough will always have enough.",
+      "Lao Tzu"
+    ],
+    [
+      "The softest things in the world overcome the hardest things in the world.",
+      "Lao Tzu"
+    ],
+    [
+      "When we see men of worth, we should think of equaling them.",
+      "Confucius"
+    ],
+    [
+      "The superior man is modest in his speech, but exceeds in his actions.",
+      "Confucius"
+    ],
+    [
+      "United we stand, divided we fall.",
+      "Aesop"
+    ],
+    [
+      "Appearances are often deceiving.",
+      "Aesop"
+    ],
+    [
+      "Little friends may prove great friends.",
+      "Aesop"
+    ],
+    [
+      "Gratitude is the sign of noble souls.",
+      "Aesop"
+    ],
+    [
+      "Please all, and you will please none.",
+      "Aesop"
+    ],
+    [
+      "Always do right. This will gratify some people and astonish the rest.",
+      "Mark Twain"
+    ],
+    [
+      "Get your facts first, and then you can distort them as much as you please.",
+      "Mark Twain"
+    ],
+    [
+      "Wrinkles should merely indicate where smiles have been.",
+      "Mark Twain"
+    ],
+    [
+      "Let us endeavor so to live that when we come to die even the undertaker will be sorry.",
+      "Mark Twain"
+    ],
+    [
+      "With malice toward none, with charity for all.",
+      "Abraham Lincoln"
+    ],
+    [
+      "Forever is composed of nows.",
+      "Emily Dickinson"
+    ],
+    [
+      "I dwell in Possibility.",
+      "Emily Dickinson"
+    ],
+    [
+      "That it will never come again is what makes life so sweet.",
+      "Emily Dickinson"
+    ],
+    [
+      "Nature's first green is gold, her hardest hue to hold.",
+      "Robert Frost"
+    ],
+    [
+      "The best way out is always through.",
+      "Robert Frost"
+    ],
+    [
+      "Home is the place where, when you have to go there, they have to take you in.",
+      "Robert Frost"
+    ],
+    [
+      "Going to the mountains is going home.",
+      "John Muir"
+    ],
+    [
+      "The power of imagination makes us infinite.",
+      "John Muir"
+    ],
+    [
+      "Alone we can do so little; together we can do so much.",
+      "Helen Keller"
+    ],
+    [
+      "Life is either a daring adventure, or nothing.",
+      "Helen Keller"
+    ],
+    [
+      "Optimism is the faith that leads to achievement.",
+      "Helen Keller"
+    ],
+    [
+      "Life is like riding a bicycle. To keep your balance you must keep moving.",
+      "Albert Einstein"
+    ],
+    [
+      "The important thing is not to stop questioning.",
+      "Albert Einstein"
+    ],
+    [
+      "Where there's a will, there's a way.",
+      "Proverb"
+    ],
+    [
+      "Actions speak louder than words.",
+      "Proverb"
+    ],
+    [
+      "Rome wasn't built in a day.",
+      "Proverb"
+    ],
+    [
+      "Make hay while the sun shines.",
+      "Proverb"
+    ],
+    [
+      "A friend in need is a friend indeed.",
+      "Proverb"
+    ],
+    [
+      "Laughter is the best medicine.",
+      "Proverb"
+    ],
+    [
+      "Two heads are better than one.",
+      "Proverb"
+    ],
+    [
+      "Practice makes perfect.",
+      "Proverb"
+    ],
+    [
+      "Better late than never.",
+      "Proverb"
+    ],
+    [
+      "The early bird catches the worm.",
+      "Proverb"
+    ],
+    [
+      "When one door closes, another opens.",
+      "Proverb"
+    ],
+    [
+      "Home is where the heart is.",
+      "Proverb"
+    ],
+    [
+      "Necessity is the mother of invention.",
+      "Proverb"
+    ],
+    [
+      "Variety's the very spice of life.",
+      "William Cowper"
+    ],
+    [
+      "No man is an island.",
+      "John Donne"
+    ],
+    [
+      "Hope springs eternal in the human breast.",
+      "Alexander Pope"
+    ],
+    [
+      "To err is human, to forgive divine.",
+      "Alexander Pope"
+    ],
+    [
+      "A thing of beauty is a joy for ever.",
+      "John Keats"
+    ],
+    [
+      "'Tis better to have loved and lost than never to have loved at all.",
+      "Alfred Tennyson"
+    ],
+    [
+      "To strive, to seek, to find, and not to yield.",
+      "Alfred Tennyson"
+    ],
+    [
+      "I wandered lonely as a cloud.",
+      "William Wordsworth"
+    ],
+    [
+      "The child is father of the man.",
+      "William Wordsworth"
+    ],
+    [
+      "Hold fast to dreams, for if dreams die, life is a broken-winged bird that cannot fly.",
+      "Langston Hughes"
+    ],
+    [
+      "Genius is one per cent inspiration and ninety-nine per cent perspiration.",
+      "Thomas Edison"
+    ],
+    [
+      "There is nothing permanent except change.",
+      "Heraclitus"
+    ],
+    [
+      "No man ever steps in the same river twice.",
+      "Heraclitus"
+    ],
+    [
+      "The unexamined life is not worth living.",
+      "Socrates"
+    ],
+    [
+      "Philosophy begins in wonder.",
+      "Plato"
+    ],
+    [
+      "The roots of education are bitter, but the fruit is sweet.",
+      "Aristotle"
+    ],
+    [
+      "I think, therefore I am.",
+      "René Descartes"
+    ],
+    [
+      "Life is what happens to you while you're busy making other plans.",
+      "Allen Saunders"
+    ],
+    [
+      "In the depth of winter, I finally learned that within me there lay an invincible summer.",
+      "Albert Camus"
+    ],
+    [
+      "If we had no winter, the spring would not be so pleasant.",
+      "Anne Bradstreet"
+    ],
+    [
+      "One kind word can warm three winter months.",
+      "Japanese proverb"
+    ],
+    [
+      "God bless us, every one!",
+      "Charles Dickens"
+    ],
+    [
+      "I will honour Christmas in my heart, and try to keep it all the year.",
+      "Charles Dickens"
+    ],
+    [
+      "No one is useless in this world who lightens the burdens of another.",
+      "Charles Dickens"
+    ],
+    [
+      "Have a heart that never hardens, a temper that never tires, and a touch that never hurts.",
+      "Charles Dickens"
+    ],
+    [
+      "All we have to decide is what to do with the time that is given us.",
+      "J. R. R. Tolkien"
+    ],
+    [
+      "Even the smallest person can change the course of the future.",
+      "J. R. R. Tolkien"
+    ],
+    [
+      "Isn't it nice to think that tomorrow is a new day with no mistakes in it yet?",
+      "L. M. Montgomery"
+    ],
+    [
+      "Isn't it splendid to think of all the things there are to find out about?",
+      "L. M. Montgomery"
+    ],
+    [
+      "I am not afraid of storms, for I am learning how to sail my ship.",
+      "Louisa May Alcott"
+    ],
+    [
+      "There is no charm equal to tenderness of heart.",
+      "Jane Austen"
+    ],
+    [
+      "One half of the world cannot understand the pleasures of the other.",
+      "Jane Austen"
+    ],
+    [
+      "I declare after all there is no enjoyment like reading!",
+      "Jane Austen"
+    ],
+    [
+      "Why, sometimes I've believed as many as six impossible things before breakfast.",
+      "Lewis Carroll"
+    ],
+    [
+      "It's no use going back to yesterday, because I was a different person then.",
+      "Lewis Carroll"
+    ],
+    [
+      "The world is so full of a number of things, I'm sure we should all be as happy as kings.",
+      "Robert Louis Stevenson"
+    ],
+    [
+      "I am large, I contain multitudes.",
+      "Walt Whitman"
+    ],
+    [
+      "To me every hour of the light and dark is a miracle.",
+      "Walt Whitman"
+    ],
+    [
+      "Try to be a rainbow in someone's cloud.",
+      "Maya Angelou"
+    ],
+    [
+      "You can't use up creativity. The more you use, the more you have.",
+      "Maya Angelou"
+    ],
+    [
+      "You must do the thing you think you cannot do.",
+      "Eleanor Roosevelt"
+    ],
+    [
+      "Keep your eyes on the stars, and your feet on the ground.",
+      "Theodore Roosevelt"
+    ],
+    [
+      "There's no person in the whole world like you, and I like you just the way you are.",
+      "Fred Rogers"
+    ],
+    [
+      "Even if you're on the right track, you'll get run over if you just sit there.",
+      "Will Rogers"
+    ],
+    [
+      "Don't let yesterday take up too much of today.",
+      "Will Rogers"
+    ],
+    [
+      "It ain't over till it's over.",
+      "Yogi Berra"
+    ],
+    [
+      "When you come to a fork in the road, take it.",
+      "Yogi Berra"
+    ],
+    [
+      "If you want the rainbow, you gotta put up with the rain.",
+      "Dolly Parton"
+    ],
+    [
+      "We are what we pretend to be, so we must be careful about what we pretend to be.",
+      "Kurt Vonnegut"
+    ],
+    [
+      "We are all in the gutter, but some of us are looking at the stars.",
+      "Oscar Wilde"
+    ],
+    [
+      "I can resist everything except temptation.",
+      "Oscar Wilde"
+    ],
+    [
+      "There are no uninteresting things, only uninterested people.",
+      "G. K. Chesterton"
+    ],
+    [
+      "Laughter is the sun that drives winter from the human face.",
+      "Victor Hugo"
+    ],
+    [
+      "Whoever is happy will make others happy too.",
+      "Anne Frank"
+    ],
+    [
+      "A bird does not sing because it has an answer. It sings because it has a song.",
+      "Chinese proverb"
+    ],
+    [
+      "May the road rise up to meet you. May the wind be always at your back.",
+      "Irish blessing"
+    ],
+    [
+      "The best laid schemes o' mice an' men gang aft agley.",
+      "Robert Burns"
+    ],
+    [
+      "Adversity is the first path to truth.",
+      "Lord Byron"
+    ],
+    [
+      "To see a World in a Grain of Sand and a Heaven in a Wild Flower.",
+      "William Blake"
+    ],
+    [
+      "Great things are done when men and mountains meet.",
+      "William Blake"
+    ],
+    [
+      "To every thing there is a season, and a time to every purpose under the heaven.",
+      "Ecclesiastes 3:1"
+    ],
+    [
+      "This is the day which the Lord hath made; we will rejoice and be glad in it.",
+      "Psalm 118:24"
+    ],
+    [
+      "A soft answer turneth away wrath.",
+      "Proverbs 15:1"
+    ],
+    [
+      "If I have seen further it is by standing on the shoulders of Giants.",
+      "Isaac Newton"
+    ],
+    [
+      "Nothing in life is to be feared, it is only to be understood.",
+      "Marie Curie"
+    ],
+    [
+      "We are a way for the cosmos to know itself.",
+      "Carl Sagan"
+    ],
+    [
+      "If you want to lift yourself up, lift up someone else.",
+      "Booker T. Washington"
+    ],
+    [
+      "Never give up, for that is just the place and time that the tide will turn.",
+      "Harriet Beecher Stowe"
+    ],
+    [
+      "Start where you are. Use what you have. Do what you can.",
+      "Arthur Ashe"
+    ],
+    [
+      "You miss 100% of the shots you don't take.",
+      "Wayne Gretzky"
+    ],
+    [
+      "Life is what we make it, always has been, always will be.",
+      "Grandma Moses"
+    ],
+    [
+      "You can't wait for inspiration. You have to go after it with a club.",
+      "Jack London"
+    ],
+    [
+      "The proper function of man is to live, not to exist.",
+      "Jack London"
+    ],
+    [
+      "There are strange things done in the midnight sun.",
+      "Robert W. Service"
+    ],
+    [
+      "The Northern Lights have seen queer sights.",
+      "Robert W. Service"
+    ],
+    [
+      "Kindness is the sunshine in which virtue grows.",
+      "Robert Green Ingersoll"
+    ],
+    [
+      "A day without sunshine is like, you know, night.",
+      "Steve Martin"
+    ],
+    [
+      "Happiness depends upon ourselves.",
+      "Aristotle"
+    ],
+    [
+      "Knowledge is power.",
+      "Francis Bacon"
+    ],
+    [
+      "Patience is a virtue.",
+      "Proverb"
+    ],
+    [
+      "It's never too late to learn.",
+      "Proverb"
+    ],
+    [
+      "Every day is a fresh start.",
+      "Saying"
+    ]
+  ],
+  "words": [
+    [
+      "hygge",
+      "a cozy feeling of comfort and contentment (Danish)"
+    ],
+    [
+      "petrichor",
+      "the earthy smell after rain"
+    ],
+    [
+      "halcyon",
+      "calm, peaceful and happy"
+    ],
+    [
+      "serendipity",
+      "finding something good by happy chance"
+    ],
+    [
+      "ephemeral",
+      "lasting a very short time"
+    ],
+    [
+      "effervescent",
+      "bubbly; lively and enthusiastic"
+    ],
+    [
+      "mellifluous",
+      "sweet and smooth to hear"
+    ],
+    [
+      "sanguine",
+      "cheerfully optimistic"
+    ],
+    [
+      "gossamer",
+      "very light, thin and delicate"
+    ],
+    [
+      "brumal",
+      "of or like winter"
+    ],
+    [
+      "crepuscular",
+      "of twilight; active at dawn or dusk"
+    ],
+    [
+      "boreal",
+      "of the north"
+    ],
+    [
+      "sastrugi",
+      "wind-carved ridges on a snowfield"
+    ],
+    [
+      "graupel",
+      "soft hail; small pellets of snow"
+    ],
+    [
+      "rime",
+      "frost formed when freezing fog touches something cold"
+    ],
+    [
+      "firn",
+      "old, grainy snow on its way to becoming glacier ice"
+    ],
+    [
+      "apricity",
+      "the warmth of the sun on a winter day"
+    ],
+    [
+      "fernweh",
+      "a longing for faraway places (German)"
+    ],
+    [
+      "gemütlich",
+      "pleasantly warm, cozy and friendly (German)"
+    ],
+    [
+      "quixotic",
+      "idealistic but impractical"
+    ],
+    [
+      "ebullient",
+      "overflowing with excitement and cheer"
+    ],
+    [
+      "perspicacious",
+      "quick to notice and understand"
+    ],
+    [
+      "loquacious",
+      "very talkative"
+    ],
+    [
+      "ineffable",
+      "too great to be put into words"
+    ],
+    [
+      "panacea",
+      "a cure for everything"
+    ],
+    [
+      "zephyr",
+      "a soft, gentle breeze"
+    ],
+    [
+      "nebulous",
+      "vague; hazy, like a cloud"
+    ],
+    [
+      "cumulus",
+      "puffy, heaped clouds with flat bases"
+    ],
+    [
+      "cirrus",
+      "thin, wispy clouds high in the sky"
+    ],
+    [
+      "virga",
+      "rain or snow that evaporates before reaching the ground"
+    ],
+    [
+      "isobar",
+      "a line on a weather map joining places of equal pressure"
+    ],
+    [
+      "solstice",
+      "the longest or shortest day of the year"
+    ],
+    [
+      "equinox",
+      "when day and night are about the same length"
+    ],
+    [
+      "gloaming",
+      "twilight; the fading light of dusk"
+    ],
+    [
+      "susurrus",
+      "a soft whispering or rustling sound"
+    ],
+    [
+      "bucolic",
+      "of pleasant country life"
+    ],
+    [
+      "wanderlust",
+      "a strong desire to travel"
+    ],
+    [
+      "resilient",
+      "able to bounce back from difficulty"
+    ],
+    [
+      "magnanimous",
+      "generous and forgiving"
+    ],
+    [
+      "jovial",
+      "cheerful and friendly"
+    ],
+    [
+      "convivial",
+      "friendly and lively; good company"
+    ],
+    [
+      "felicity",
+      "great happiness"
+    ],
+    [
+      "hiraeth",
+      "a longing for a home you can't return to (Welsh)"
+    ],
+    [
+      "cosset",
+      "to pamper and care for"
+    ],
+    [
+      "kerfuffle",
+      "a commotion or fuss"
+    ],
+    [
+      "lollygag",
+      "to dawdle or waste time"
+    ],
+    [
+      "flummox",
+      "to completely bewilder"
+    ],
+    [
+      "bumbershoot",
+      "an umbrella (playful)"
+    ],
+    [
+      "collywobbles",
+      "butterflies in the stomach"
+    ],
+    [
+      "lagniappe",
+      "a small extra gift"
+    ],
+    [
+      "scintilla",
+      "a tiny trace or spark"
+    ],
+    [
+      "tintinnabulation",
+      "the ringing of bells"
+    ],
+    [
+      "yuletide",
+      "the Christmas season"
+    ],
+    [
+      "aurora",
+      "dawn; also the glowing northern lights"
+    ],
+    [
+      "snowbound",
+      "shut in by snow"
+    ],
+    [
+      "aplomb",
+      "calm self-confidence under pressure"
+    ],
+    [
+      "arcane",
+      "known only to a few; mysterious"
+    ],
+    [
+      "ardent",
+      "passionate and eager"
+    ],
+    [
+      "auspicious",
+      "promising future success"
+    ],
+    [
+      "avuncular",
+      "kind and friendly, like an uncle"
+    ],
+    [
+      "balderdash",
+      "nonsense"
+    ],
+    [
+      "beguile",
+      "to charm, sometimes to trick"
+    ],
+    [
+      "benevolent",
+      "kind and wanting to do good"
+    ],
+    [
+      "blithe",
+      "cheerful and carefree"
+    ],
+    [
+      "bombastic",
+      "pompous and overblown in speech"
+    ],
+    [
+      "cacophony",
+      "a harsh mix of noises"
+    ],
+    [
+      "cajole",
+      "to coax with flattery"
+    ],
+    [
+      "candor",
+      "honesty and frankness"
+    ],
+    [
+      "capricious",
+      "given to sudden changes of mood"
+    ],
+    [
+      "cerulean",
+      "deep sky blue"
+    ],
+    [
+      "chicanery",
+      "clever trickery"
+    ],
+    [
+      "cogent",
+      "clear, logical and convincing"
+    ],
+    [
+      "conundrum",
+      "a puzzling problem"
+    ],
+    [
+      "copacetic",
+      "fine; in good order"
+    ],
+    [
+      "curmudgeon",
+      "a bad-tempered, grumpy person"
+    ],
+    [
+      "debonair",
+      "confident, stylish and charming"
+    ],
+    [
+      "defenestration",
+      "throwing someone out of a window"
+    ],
+    [
+      "deliquesce",
+      "to melt away into liquid"
+    ],
+    [
+      "demure",
+      "reserved, modest and shy"
+    ],
+    [
+      "diaphanous",
+      "light and almost see-through"
+    ],
+    [
+      "dither",
+      "to be unable to make up one's mind"
+    ],
+    [
+      "doldrums",
+      "a spell of low spirits or no progress"
+    ],
+    [
+      "eldritch",
+      "weird and eerie"
+    ],
+    [
+      "eloquent",
+      "fluent and persuasive in speaking"
+    ],
+    [
+      "embolden",
+      "to give courage to"
+    ],
+    [
+      "empathy",
+      "understanding and sharing another's feelings"
+    ],
+    [
+      "enigma",
+      "a mystery or puzzle"
+    ],
+    [
+      "epiphany",
+      "a sudden moment of understanding"
+    ],
+    [
+      "equanimity",
+      "calmness, especially in hard times"
+    ],
+    [
+      "erudite",
+      "having or showing great learning"
+    ],
+    [
+      "esoteric",
+      "understood by only a few"
+    ],
+    [
+      "euphoria",
+      "intense happiness"
+    ],
+    [
+      "exuberant",
+      "full of energy and joy"
+    ],
+    [
+      "fastidious",
+      "very attentive to detail"
+    ],
+    [
+      "fathom",
+      "to understand after much thought"
+    ],
+    [
+      "flabbergasted",
+      "greatly astonished"
+    ],
+    [
+      "flourish",
+      "to grow and thrive"
+    ],
+    [
+      "fortuitous",
+      "happening by lucky chance"
+    ],
+    [
+      "frisson",
+      "a sudden thrill of excitement"
+    ],
+    [
+      "gallivant",
+      "to roam around for fun"
+    ],
+    [
+      "garrulous",
+      "chatty, often about small things"
+    ],
+    [
+      "gregarious",
+      "fond of company; sociable"
+    ],
+    [
+      "guffaw",
+      "a loud, hearty laugh"
+    ],
+    [
+      "harbinger",
+      "a sign of something to come"
+    ],
+    [
+      "hoarfrost",
+      "feathery white frost on cold surfaces"
+    ],
+    [
+      "hullabaloo",
+      "a noisy commotion"
+    ],
+    [
+      "idyllic",
+      "peaceful and picturesque"
+    ],
+    [
+      "impeccable",
+      "without a single fault"
+    ],
+    [
+      "incandescent",
+      "glowing with heat; brilliant"
+    ],
+    [
+      "indefatigable",
+      "tireless"
+    ],
+    [
+      "inkling",
+      "a slight hint or suspicion"
+    ],
+    [
+      "insouciant",
+      "casually unconcerned"
+    ],
+    [
+      "jubilant",
+      "joyful and triumphant"
+    ],
+    [
+      "juxtapose",
+      "to place side by side for contrast"
+    ],
+    [
+      "kindred",
+      "similar in kind; related"
+    ],
+    [
+      "labyrinth",
+      "a complicated maze"
+    ],
+    [
+      "languid",
+      "relaxed and slow"
+    ],
+    [
+      "legerdemain",
+      "sleight of hand; skillful trickery"
+    ],
+    [
+      "limerence",
+      "the giddy feeling of a new crush"
+    ],
+    [
+      "lissome",
+      "slim, supple and graceful"
+    ],
+    [
+      "lucid",
+      "clear and easy to understand"
+    ],
+    [
+      "lugubrious",
+      "mournful and gloomy"
+    ],
+    [
+      "luminary",
+      "an inspiring, influential person"
+    ],
+    [
+      "malarkey",
+      "nonsense"
+    ],
+    [
+      "meander",
+      "to wander slowly and aimlessly"
+    ],
+    [
+      "mirth",
+      "amusement and laughter"
+    ],
+    [
+      "moxie",
+      "courage and determination"
+    ],
+    [
+      "myriad",
+      "countless"
+    ],
+    [
+      "nefarious",
+      "wicked"
+    ],
+    [
+      "nonchalant",
+      "calm and casual"
+    ],
+    [
+      "nostalgia",
+      "fond longing for the past"
+    ],
+    [
+      "obstreperous",
+      "noisy and hard to control"
+    ],
+    [
+      "onomatopoeia",
+      "a word that sounds like what it means, like \"buzz\""
+    ],
+    [
+      "opulent",
+      "rich and luxurious"
+    ],
+    [
+      "palindrome",
+      "a word that reads the same backward, like \"level\""
+    ],
+    [
+      "panache",
+      "flamboyant confidence and style"
+    ],
+    [
+      "paragon",
+      "a model of excellence"
+    ],
+    [
+      "pernicious",
+      "harmful in a gradual, sneaky way"
+    ],
+    [
+      "persnickety",
+      "fussy about small details"
+    ],
+    [
+      "placid",
+      "calm and peaceful"
+    ],
+    [
+      "plethora",
+      "more than enough; an excess"
+    ],
+    [
+      "poignant",
+      "deeply moving"
+    ],
+    [
+      "pragmatic",
+      "practical and sensible"
+    ],
+    [
+      "prodigious",
+      "remarkably great in size or degree"
+    ],
+    [
+      "propinquity",
+      "nearness"
+    ],
+    [
+      "quintessential",
+      "the most perfect example of its kind"
+    ],
+    [
+      "quagmire",
+      "a bog; a tricky situation"
+    ],
+    [
+      "quell",
+      "to put an end to"
+    ],
+    [
+      "rambunctious",
+      "wild and boisterous"
+    ],
+    [
+      "raconteur",
+      "a skilled storyteller"
+    ],
+    [
+      "rapscallion",
+      "a mischievous rascal"
+    ],
+    [
+      "recalcitrant",
+      "stubbornly uncooperative"
+    ],
+    [
+      "redolent",
+      "fragrant; strongly suggestive of something"
+    ],
+    [
+      "resplendent",
+      "dazzling and splendid"
+    ],
+    [
+      "reverie",
+      "a pleasant daydream"
+    ],
+    [
+      "rhapsodic",
+      "wildly enthusiastic"
+    ],
+    [
+      "ruminate",
+      "to think deeply"
+    ],
+    [
+      "salubrious",
+      "good for health"
+    ],
+    [
+      "sagacious",
+      "wise and shrewd"
+    ],
+    [
+      "savor",
+      "to enjoy slowly"
+    ],
+    [
+      "shenanigans",
+      "mischief"
+    ],
+    [
+      "snollygoster",
+      "a shrewd, unprincipled person"
+    ],
+    [
+      "solace",
+      "comfort in sorrow"
+    ],
+    [
+      "sublime",
+      "of great beauty or excellence"
+    ],
+    [
+      "supercilious",
+      "acting superior to others"
+    ],
+    [
+      "tenacious",
+      "persistent; not giving up"
+    ],
+    [
+      "tranquil",
+      "calm and peaceful"
+    ],
+    [
+      "ubiquitous",
+      "found everywhere"
+    ],
+    [
+      "umbrage",
+      "offense; annoyance"
+    ],
+    [
+      "verdant",
+      "green with growing plants"
+    ],
+    [
+      "verisimilitude",
+      "the appearance of being true"
+    ],
+    [
+      "vivacious",
+      "lively and spirited"
+    ],
+    [
+      "whimsical",
+      "playful and fanciful"
+    ],
+    [
+      "wistful",
+      "longing, with a hint of sadness"
+    ],
+    [
+      "woebegone",
+      "sad-looking"
+    ],
+    [
+      "zeal",
+      "great energy and enthusiasm"
+    ],
+    [
+      "zenith",
+      "the highest point"
+    ],
+    [
+      "snowdrift",
+      "snow piled up by the wind"
+    ],
+    [
+      "ameliorate",
+      "to make something better"
+    ],
+    [
+      "bravura",
+      "great skill and daring"
+    ],
+    [
+      "dulcet",
+      "sweet and soothing to hear"
+    ],
+    [
+      "gumption",
+      "common sense and initiative"
+    ],
+    [
+      "snowmelt",
+      "water from melting snow"
+    ],
+    [
+      "frolic",
+      "to play about happily"
+    ]
+  ]
+}
