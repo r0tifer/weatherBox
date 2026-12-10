@@ -57,7 +57,10 @@ class Hardware(object):
         self.rst = gpiozero.LED(RST_PIN)
         self.dc = gpiozero.LED(DC_PIN)
         self.pwr = gpiozero.LED(PWR_PIN)
-        self.busy = gpiozero.Button(BUSY_PIN, pull_up=False)
+        # A plain input: it is only polled. Button would also turn on edge interrupts, and
+        # the BUSY line toggling while that line is claimed and released every minute set
+        # off a GPIO interrupt storm ("irq NN: nobody cared") that hung the Pi.
+        self.busy = gpiozero.InputDevice(BUSY_PIN, pull_up=False)
 
     def open(self):
         self.pwr.on()
