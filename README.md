@@ -53,19 +53,19 @@ the inside row and even pins along the outside (board edge) row.
 Pi header, pins used (looking down at the board, SD card end at the top):
 
 ```text
-                 inside              outside
-  Display VCC  [ 1] o   o [ 2]
-  Sensors SDA  [ 3] o   o [ 4]
-  Sensors SCL  [ 5] o   o [ 6]
-               [ 7] o   o [ 8]
-  Sensors GND  [ 9] o   o [10]
-  Display RST  [11] o   o [12]  Display PWR (if the board has it)
-  Button       [13] o   o [14]  Button GND
-               [15] o   o [16]
-  Sensors VIN  [17] o   o [18]  Display BUSY
-  Display DIN  [19] o   o [20]  Display GND
-               [21] o   o [22]  Display DC
-  Display CLK  [23] o   o [24]  Display CS
+                          inside          outside
+  Display VCC  (red)     [ 1] o   o [ 2]
+  Sensor SDA   (white)   [ 3] o   o [ 4]
+  Sensor SCL   (yellow)  [ 5] o   o [ 6]
+                         [ 7] o   o [ 8]
+  Sensor GND   (green)   [ 9] o   o [10]
+  Display RST  (white)   [11] o   o [12]  Display PWR   (brown)
+  Button                 [13] o   o [14]  Button GND
+                         [15] o   o [16]
+  Sensor VDD   (red)     [17] o   o [18]  Display BUSY  (purple)
+  Display DIN  (blue)    [19] o   o [20]  Display GND   (black)
+                         [21] o   o [22]  Display DC    (green)
+  Display CLK  (yellow)  [23] o   o [24]  Display CS    (orange)
 ```
 
 ### E-Ink display (Waveshare 7.5" HAT V2)
@@ -74,17 +74,20 @@ The panel's ribbon plugs into the HAT's driver board. Mount the driver board nex
 panel and run its 20 cm cable to the Pi (the board can also sit straight on the header).
 Don't bend the ribbon sharply at the panel edge.
 
-| Display pin | Pi pin                  |
-|-------------|-------------------------|
-| VCC         | 1 (3.3V)                |
-| GND         | 20                      |
-| DIN         | 19 (GPIO 10, SPI MOSI)  |
-| CLK         | 23 (GPIO 11, SPI SCLK)  |
-| CS          | 24 (GPIO 8, SPI CE0)    |
-| DC          | 22 (GPIO 25)            |
-| RST         | 11 (GPIO 17)            |
-| BUSY        | 18 (GPIO 24)            |
-| PWR         | 12 (GPIO 18), if the board has it |
+| Display pin | Wire color | Pi pin                  |
+|-------------|------------|-------------------------|
+| VCC         | Red        | 1 (3.3V)                |
+| GND         | Black      | 20                      |
+| DIN         | Blue       | 19 (GPIO 10, SPI MOSI)  |
+| CLK         | Yellow     | 23 (GPIO 11, SPI SCLK)  |
+| CS          | Orange     | 24 (GPIO 8, SPI CE0)    |
+| DC          | Green      | 22 (GPIO 25)            |
+| RST         | White      | 11 (GPIO 17)            |
+| BUSY        | Purple     | 18 (GPIO 24)            |
+| PWR         | Brown      | 12 (GPIO 18)            |
+
+Wire colors are those of the cable that comes with the Rev2.3 driver board. On that board,
+set the **Display Config** switch to **B (0.47R)** and **Interface Config** to **0** (4-wire SPI).
 
 `install.sh` turns SPI on; a reboot is needed before the display responds.
 
@@ -92,12 +95,15 @@ Don't bend the ribbon sharply at the panel edge.
 
 Both sensors share the I²C bus: join their four wires together and run them to the Pi.
 
-| Sensor pin  | Pi pin        |
-|-------------|---------------|
-| VIN / VDD   | 17 (3.3V)     |
-| GND         | 9             |
-| SDA         | 3 (GPIO 2)    |
-| SCL         | 5 (GPIO 3)    |
+| BMP280 pin | SCD41 pin | Wire color | Pi pin        |
+|------------|-----------|------------|---------------|
+| VIN        | VDD       | Red        | 17 (3.3V)     |
+| GND        | GND       | Green      | 9             |
+| SDI        | SDA       | White      | 3 (GPIO 2)    |
+| SCK        | SCL       | Yellow     | 5 (GPIO 3)    |
+
+On the Adafruit BMP280, leave 3Vo, SDO and CS unconnected. The STEMMA QT sockets aren't
+used. Note the sensor wires use green for ground, not black.
 
 > [!IMPORTANT]
 > Power the SCD41 board from **3.3V only**. It has no regulator and its pull-ups go to VDD,
@@ -154,6 +160,12 @@ Reboot once after the first install so SPI and I²C come on.
 3. Join your home WiFi network (or connect Ethernet), then open **Settings**. Search for your
    town or city, pick the matching region/country, and press **Save settings**. The clock's
    time zone is set automatically. Choose °F/mph or °C/m/s and the WiFi country as needed.
+
+Until a town is chosen, the station guesses its location from its internet (IP) address, so
+a new station shows local weather and time straight away. The guess is often the internet
+provider's nearest city rather than the real town, so the screen says "Approximate location.
+Choose your town in Settings." until a town is picked. The guess is looked up at most once a
+day and is never saved as the town.
 
 Town search needs internet access from the station; the setup pages themselves work offline.
 Search choices expire after 30 minutes. Search again if a choice has expired.
@@ -243,6 +255,8 @@ fresh install. Daily forecasts are fetched for later features but are not displa
 
 - Weather: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0)
 - Place data: [GeoNames](https://www.geonames.org/) via Open-Meteo
+- Approximate location before a town is chosen: [ipapi.co](https://ipapi.co/), or
+  [ipwho.is](https://ipwho.is/) if that fails. They see the station's public IP address.
 
 This setup uses the free API for personal, non-commercial use. Before selling a station or
 using it commercially, review the [Open-Meteo terms](https://open-meteo.com/en/terms) and

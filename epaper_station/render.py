@@ -26,6 +26,9 @@ SCREEN_WIDTH = 800
 SCREEN_HEIGHT = 480
 
 WEATHER_REFRESH = 600     # seconds; fetch weather at most this often, use the cache in between
+IP_LOCATION_REFRESH = 86400  # seconds; look up the IP location again at most once a day
+IP_LOCATION_RETRY = 3600     # seconds; wait this long after a failed lookup
+APPROX_MESSAGE = 'Approximate location. Choose your town in Settings.'
 SENSOR_MAX_AGE = 300      # seconds; older indoor readings show "Sensor error"
 
 BLACK = 0
@@ -96,8 +99,65 @@ def load_cache(cfg):
     return None, None
 
 
+def ip_location_file():
+    return os.path.join(CACHE_DIR, 'ip_location.json')
+
+
+def ip_guess(cfg, online, now=None):
+    """The place guessed from the IP address (cached), or None."""
+    now = time.time() if now is None else now
+    try:
+        with open(ip_location_file()) as in_file:
+            cached = json.load(in_file)
+        if not isinstance(cached, dict):
+            cached = {}
+    except (OSError, ValueError):
+        cached = {}
+    place = cached.get('place')
+    if place is not None:
+        try:
+            geocode.validate(place)
+        except (KeyError, TypeError, ValueError):
+            place = None
+    fetched = cached.get('fetched', 0)
+    attempted = cached.get('attempted', 0)
+    fresh = place is not None and 0 <= now - fetched < IP_LOCATION_REFRESH
+    retry_wait = 0 <= now - attempted < IP_LOCATION_RETRY
+    if online and not fresh and not retry_wait:
+        found = geocode.ip_location()
+        cached = {'place': found or place, 'fetched': now if found else fetched, 'attempted': now}
+        try:
+            os.makedirs(CACHE_DIR, exist_ok=True)
+            with open(ip_location_file(), 'w') as out_file:
+                json.dump(cached, out_file)
+        except OSError:
+            logging.exception('Could not save the IP location')
+        if found and not cfg.get('timezone'):
+            # Keep the clock local too. Choosing a town in Settings sets it properly.
+            try:
+                netctl.set_timezone(found['timezone'])
+            except Exception:
+                logging.exception('Could not set the time zone')
+        place = found or place
+    return place
+
+
 def get_weather(cfg, online):
-    """Returns (weather or None, time of a stale reading or None, error text)."""
+    """Returns (weather or None, time of a stale reading or None, error text).
+
+    Until a town is chosen, the weather is for a place guessed from the IP address: cfg's
+    place_name is then set to the guess (in this copy only; nothing is saved)."""
+    if cfg['latitude'] is None and cfg['location_migration'] != 'pending':
+        guess = ip_guess(cfg, online)
+        if guess is not None:
+            guessed = dict(cfg, latitude=guess['lat'], longitude=guess['lon'])
+            weather, stale_since, error = _get_weather(guessed, online)
+            cfg['place_name'] = guess['label']
+            return weather, stale_since, error or APPROX_MESSAGE
+    return _get_weather(cfg, online)
+
+
+def _get_weather(cfg, online):
     error = ''
     old_cfg = dict(cfg)
     migrated = False
