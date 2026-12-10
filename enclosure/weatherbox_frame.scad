@@ -211,6 +211,51 @@ module frame() {
     }
 }
 
+// ---------------- One-piece frame + mat (two colours) ----------------
+// The mat fills the frame's recess, so the frame and mat print together with
+// the AMS: wood for the frame, white for the mat. The panel drops into a pocket
+// in the back. Frame coordinates: z = 0 is the back face.
+op_pocket = pnl_t + 0.65;            // panel + ~1 mm foam tape, compressed
+
+module op_window_cut() {
+    // vertical window up to the bevel, then the 45 degree bevel to the front
+    translate([0, win_cy, 0]) {
+        translate([0, 0, -1]) linear_extrude(reb_d - mat_t + 1 + eps) square([win_w, win_h], center = true);
+        hull() {
+            translate([0, 0, reb_d - mat_t]) linear_extrude(eps) square([win_w, win_h], center = true);
+            translate([0, 0, reb_d]) linear_extrude(eps + 0.01)
+                square([win_w + 2 * mat_t, win_h + 2 * mat_t], center = true);
+        }
+    }
+}
+
+module op_pocket_cut() {
+    translate([0, pnl_cy, -1]) linear_extrude(op_pocket + 1)
+        square([pnl_w + 0.5, pnl_h + 0.5], center = true);
+    // room for the ribbon to leave the top edge
+    translate([0, pnl_top, -1]) linear_extrude(op_pocket + 1)
+        translate([-(fpc_w + 6) / 2, -1]) square([fpc_w + 6, reb_h / 2 - pnl_top + 1]);
+}
+
+// white: the visible mat, from the top of the panel pocket to the lip
+module onepiece_mat() {
+    difference() {
+        translate([0, 0, op_pocket]) linear_extrude(reb_d - op_pocket) square([reb_w, reb_h], center = true);
+        op_window_cut();
+        op_pocket_cut();
+    }
+}
+
+// wood: the frame plus the hidden ring around the panel pocket
+module onepiece_frame() {
+    frame();
+    difference() {
+        linear_extrude(op_pocket + eps) square([reb_w + 0.02, reb_h + 0.02], center = true);
+        op_pocket_cut();
+        op_window_cut();
+    }
+}
+
 // ---------------- Mat ----------------
 // Modelled back face at z = 0, front face at z = mat_t, fence behind (z < 0).
 module mat() {
@@ -491,6 +536,8 @@ module assembly(ex = 0) {
 }
 
 if (part == "frame") frame();
+else if (part == "onepiece_frame") onepiece_frame();
+else if (part == "onepiece_mat") onepiece_mat();
 else if (part == "mat") mirror([0, 0, 1]) translate([0, 0, -mat_t]) mat();  // front down
 else if (part == "carrier") carrier();
 else if (part == "lid") lid();

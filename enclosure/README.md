@@ -32,12 +32,13 @@ both nozzles, so print it in one colour on the main nozzle.
 
 | File | Colour | Orientation | Notes |
 |---|---|---|---|
+| `stl/frame_mat_onepiece.3mf` | **Wood** + **White** | Back face down (as saved) | **Recommended:** frame and mat in one two-colour print (frame = filament slot 1, mat = slot 2). The mat fills the recess, so the lip no longer overhangs. The panel drops into a pocket in the back. Use tree(auto) supports on build plate only for the short ledges over the panel pocket. Separate STLs: `onepiece_frame.stl`, `onepiece_mat.stl`. |
 | `stl/frame.stl` | **Wood** | Back face down (as exported) | 0.12–0.16 mm layers for a smooth cove. **Needs supports under the lip**: the 4 mm lip over the mat overhangs the opening with nothing below it and sags into strands without them. Use tree(auto) supports, on build plate only; they form a ring inside the opening and snap off the hidden underside. Turn on Avoid crossing walls to cut stringing. |
 | `stl/mat.stl` | **White** | Front face down (as exported) | Textured PEI gives the mat a paper-like finish. The window bevel is 45°, so no supports. |
 | `stl/carrier.stl` | **Black** | Plate down (as exported) | Plate with the shadow box, standoffs, sensor bays and vents. No supports. |
 | `stl/lid.stl` | **Black** (or Grey) | Wall side down (as exported) | Keyhole hangers, vents, and "weatherBox / Michael Levesque / 2026" debossed 0.6 mm into the back beside a pixel-art cloud raining ones and zeros (`title_text`, `maker_text`, `year_text`; set `emblem` to `"snowflake"` for a circuit-board snowflake or `"none"`, and `emblem_side = false` to put it above the text). No supports. |
 | `stl/lid_text.stl`, `stl/lid_emblem.stl` | **White** (or any accent) | Import together with `lid.stl` | Colour inserts that fill the lid's engraving flush. In Bambu Studio select all three files in one import and answer **Yes** to loading them as one object with multiple parts, then give each insert its own filament. They only occupy the first 0.6 mm, so the colour change costs a few layers. |
-| `stl/lid_color.3mf` | Black + White | As saved | The lid and both inserts as one multi-colour object, filament slot 1 (lid) and slot 2 (engraving) pre-assigned for Bambu Studio. Rebuild with `python3 tools/make_lid_3mf.py [text_slot] [cloud_slot]` after re-exporting the STLs. |
+| `stl/lid_color.3mf` | Black + White | As saved | The lid and both inserts as one multi-colour object, filament slot 1 (lid) and slot 2 (engraving) pre-assigned for Bambu Studio. Rebuild with `python3 tools/make_3mf.py lid [text_slot] [cloud_slot]` after re-exporting the STLs. |
 
 Suggested colour scheme: **Wood frame, White mat, Black box and lid.** The white mat
 matches the e-paper's paper-white background, the wood makes it read as a real picture
