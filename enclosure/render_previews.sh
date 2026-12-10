@@ -18,3 +18,4 @@ xvfb-run -a openscad -D 'part="lid"' --camera="9,-8,0,0,180,0,175" --projection=
 for p in lid_text lid_emblem; do
   openscad -D "part=\"$p\"" -o "stl/$p.stl" weatherbox_frame.scad
 done
+python3 tools/make_lid_3mf.py
