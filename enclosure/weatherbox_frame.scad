@@ -544,7 +544,9 @@ if (part == "frame") frame();
 else if (part == "onepiece_frame") onepiece_frame();
 else if (part == "onepiece_mat") onepiece_mat();
 else if (part == "mat") mirror([0, 0, 1]) translate([0, 0, -mat_t]) mat();  // front down
-else if (part == "carrier") carrier();
+// The carrier prints plate-down and is turned over (a rotation, not a mirror)
+// to fit behind the frame, so it is exported mirrored to land the right way round.
+else if (part == "carrier") mirror([1, 0, 0]) carrier();
 else if (part == "lid") lid();
 // Colour inserts that fill the lid's engraving exactly. Load them together with
 // lid.stl as one object (parts) and give each its own filament.
