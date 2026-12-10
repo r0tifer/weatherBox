@@ -1,5 +1,5 @@
 config.json
+personal.json
 __pycache__/
 *.pyc
 delete_me/
-Current_Weather_Box/personal.json

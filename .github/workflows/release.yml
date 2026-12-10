@@ -1,6 +1,7 @@
 # Builds the archive the stations download. Publish a release on GitHub with a tag such as
 # v1.2.0 (Releases > Draft a new release) and this attaches weatherbox-1.2.0.tar.gz and its
-# .sha256 file to it. Stations install it the next night.
+# .sha256 file to it, plus get.sh, the one-line installer. Stations install it the next night.
+# Only station/ goes into the archive: the enclosure files and docs stay on GitHub.
 name: Release archive
 
 on:
@@ -39,17 +40,20 @@ jobs:
           python-version: '3.11'   # Raspberry Pi OS Bookworm
 
       - name: Run the tests
+        working-directory: station
         run: |
           python -m pip install -r requirements-dev.txt
           python -m unittest discover -s tests -t .
 
       - name: Build the archive
         run: |
-          sed -i "s/^__version__ = .*/__version__ = '$VERSION'/" epaper_station/__init__.py
-          grep -q "^__version__ = '$VERSION'" epaper_station/__init__.py
+          sed -i "s/^__version__ = .*/__version__ = '$VERSION'/" station/epaper_station/__init__.py
+          grep -q "^__version__ = '$VERSION'" station/epaper_station/__init__.py
           NAME="weatherbox-$VERSION"
           mkdir -p "dist/$NAME"
-          cp -r install.sh deploy epaper_station config.example.json README.md "dist/$NAME/"
+          cp -r station/install.sh station/deploy station/epaper_station station/config.example.json \
+                station/personal.example.json README.md "dist/$NAME/"
+          cp station/get.sh dist/get.sh
           find "dist/$NAME" -name __pycache__ -prune -exec rm -rf {} +
           tar -C dist --owner=0 --group=0 --numeric-owner -czf "dist/$NAME.tar.gz" "$NAME"
           (cd dist && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")
@@ -58,4 +62,4 @@ jobs:
       - name: Attach it to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" dist/weatherbox-*.tar.gz dist/weatherbox-*.tar.gz.sha256 --clobber
+        run: gh release upload "$TAG" dist/weatherbox-*.tar.gz dist/weatherbox-*.tar.gz.sha256 dist/get.sh --clobber

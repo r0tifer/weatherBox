@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs or updates the e-paper weather station on Raspberry Pi OS Bookworm or newer.
-# Run from this folder:  sudo ./install.sh [--reboot] [--tailscale]
+# Usually run by get.sh (see README, "Install"). By hand, from this folder:  sudo ./install.sh [--reboot] [--tailscale]
 #
 # Safe to run again for updates: settings in /opt/epaper_clock/config.json are kept, and boot
 # configuration is only changed (with a backup) when something is missing.

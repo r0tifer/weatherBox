@@ -113,7 +113,7 @@ Seen from the front:
    12 × M2.5 in the Pi, driver board and breakout board standoffs.
 2. Mount the Pi, the driver board and the breakout board. Turn the breakout board so
    its ribbon socket faces the slot, and connect it to the driver board.
-3. Wire the sensors (see the wiring table in `TODO.md`, Phase 2), slide them into their
+3. Wire the sensors (see the wiring table in [`docs/roadmap.md`](../docs/roadmap.md), Phase 2), slide them into their
    guides, then push the button into its sleeve from inside.
 4. Lay the frame face down on a towel. Drop in the mat (bevel towards the front), then
    the panel, face down, with the ribbon at the top and inside the gap in the mat's
