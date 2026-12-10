@@ -6,7 +6,7 @@ view = "front";   // front, exploded, back, inside
 
 module frame_i() color(c_wood) import("stl/frame.stl");
 module mat_i() color(c_white) translate([0, 0, mat_t]) mirror([0, 0, 1]) import("stl/mat.stl");
-module carrier_i() color(c_black) translate([0, 0, Z_fb]) rotate([0, 180, 0]) import("stl/carrier.stl")  // turned over, as in real life;
+module carrier_i() color(c_black) translate([0, 0, Z_fb]) rotate([0, 180, 0]) import("stl/carrier.stl");  // turned over, as in real life
 module lid_i() color([0.22, 0.22, 0.23]) import("stl/lid.stl");
 
 module scene(ex = 0, show_lid = true) {

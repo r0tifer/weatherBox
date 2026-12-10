@@ -57,15 +57,20 @@ Approximate filament: frame 110 g, mat 40 g, carrier 150 g, lid 70 g.
 
 ## Hardware
 
+No heat-set inserts needed: the machine screws tap their own threads into the printed
+holes (`self_tap = true`). Drive each screw in slowly the first time and stop as soon as
+it is snug; PLA threads strip if over-tightened.
+
 | Qty | Part | Where |
 |---|---|---|
-| 15 | M3 heat-set insert (hole 4.0 mm, up to 6 mm long) | 8 in the frame's back, 7 in the box's screw bosses |
-| 12 | M2.5 heat-set insert (hole 3.6 mm, up to 4.5 mm long) | Pi, driver board and breakout board standoffs |
-| 8 | M3 × 8 pan or button head | Plate to frame |
+| 8 | #10 × 3/8 in pan-head sheet-metal screw | Plate to frame (taps into the frame's 4 mm holes; add a washer if one bottoms out) |
 | 7 | M3 × 8 flat (countersunk) head | Lid to box, so the lid sits flat on the wall |
-| 12 | M2.5 × 6 | Pi, driver board and breakout board |
-| 2 | Wall screws, head 6–8.5 mm, shank 4 mm or less | Keyholes, 120 mm apart, level |
+| 12 | M2.5 × 6 pan head | Pi, driver board and breakout board |
+| 2 | #8 × 1-1/4 in pan-head wood screws (+ #8 drywall anchors) | Keyholes, 120 mm apart, level |
 | — | 1 mm foam tape or felt strips | Between the plate and the back of the panel |
+
+For heat-set inserts instead (15 × M3, hole 4.0 mm, up to 6 mm long; 12 × M2.5, hole
+3.6 mm, up to 4.5 mm long; M3 × 8 pan heads for the frame), set `self_tap = false`.
 
 If your inserts need a different hole size, change `m3_ins_d` or `m25_ins_d` in the
 `.scad` file and re-export.

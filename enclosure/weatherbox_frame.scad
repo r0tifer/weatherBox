@@ -75,10 +75,17 @@ board_t = 1.6;
 btn_body = 6.1;
 btn_act_d = 4.0;                     // hole for the actuator
 
-// Heat-set inserts (hole sizes for common Ruthex/CNC Kitchen inserts)
-m3_ins_d = 4.0;   m3_ins_h = 6.0;
-m25_ins_d = 3.6;  m25_ins_h = 4.5;
+// Screw holes in the box. self_tap = true: the machine screws cut their own
+// threads straight into the plastic (no inserts). false: holes for heat-set
+// inserts (sizes for common Ruthex/CNC Kitchen inserts).
+self_tap = true;
+m3_ins_d  = self_tap ? 2.6 : 4.0;  m3_ins_h  = self_tap ? 7.0 : 6.0;
+m25_ins_d = self_tap ? 2.1 : 3.6;  m25_ins_h = self_tap ? 5.0 : 4.5;
 m3_clear = 3.4;
+// The frame's 8 back holes stay 4.0 mm either way: an M3 insert, or a #10 sheet-metal
+// screw tapped straight in. With self_tap the plate's holes are opened up for the #10.
+frame_hole_d = 4.0;  frame_hole_h = 6.0;
+frame_clear = self_tap ? 5.2 : m3_clear;
 m3_csk_d = 6.4;                      // M3 flat-head countersink
 
 // ---------------- Look ----------------
@@ -207,7 +214,7 @@ module frame() {
             rotate(-90) frame_side(outer_h, outer_w / 2);
         }
         for (p = frame_screws())
-            translate([p[0], p[1], -eps]) cylinder(d = m3_ins_d, h = m3_ins_h + 0.5);
+            translate([p[0], p[1], -eps]) cylinder(d = frame_hole_d, h = frame_hole_h + 0.5);
     }
 }
 
@@ -285,7 +292,7 @@ module mat() {
 module standoff(d_ins, h, od = 6.5) {
     difference() {
         cylinder(d = od, h = h);
-        translate([0, 0, h - (d_ins == m3_ins_d ? m3_ins_h : m25_ins_h)]) cylinder(d = d_ins, h = 20);
+        translate([0, 0, max(h - (d_ins == m3_ins_d ? m3_ins_h : m25_ins_h), 0.6)]) cylinder(d = d_ins, h = 40);
     }
 }
 
@@ -349,8 +356,13 @@ module carrier() {
         // ribbon slot through the plate (just above the panel's top edge)
         translate([0, pnl_top + 0.5 + 3, -1]) linear_extrude(plate_t + 2)
             rrect(fpc_w + 8, 6, 1);
+        // self-tapping: run the board screw holes down into the plate so a
+        // 6 mm screw never bottoms out
+        if (self_tap) for (q = concat([for (p = pi_holes) pi_pt(p)], [for (p = hat_holes) hat_pt(p)],
+                                     [for (p = brk_holes) brk_pt(p)]))
+            translate([q[0], q[1], 1]) cylinder(d = m25_ins_d, h = 20);
         // frame screw holes
-        for (p = frame_screws()) translate([p[0], p[1], -1]) cylinder(d = m3_clear, h = plate_t + 2);
+        for (p = frame_screws()) translate([p[0], p[1], -1]) cylinder(d = frame_clear, h = plate_t + 2);
         // button: body pocket from inside, actuator hole through the wall
         translate([bx - 7 - 1, btn_y - btn_body / 2 - 0.15, zc - btn_body / 2 - 0.15])
             cube([7 + 1, btn_body + 0.3, btn_body + 0.3]);
