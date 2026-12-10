@@ -400,9 +400,9 @@ module pixel_cloud(px = 1.4, dpx = 1.0) {
 // The text block and emblem as seen from behind (x to the viewer's right).
 // The Pi's lid vents sit at the viewer's right, so the side-by-side layout
 // is shifted left to stay clear of them.
-module back_label() {
+module back_label(what = "all") {
     tx = emblem_side && emblem != "none" ? 8 : 0;     // text block centre
-    translate([tx, 0]) {
+    if (what != "emblem") translate([tx, 0]) {
         text(title_text, size = 7, halign = "center", valign = "center",
              font = "Liberation Sans:style=Bold");
         translate([0, -13]) text(maker_text, size = 5, halign = "center", valign = "center",
@@ -412,7 +412,7 @@ module back_label() {
     }
     // side: centred on the text block (y -24.5 .. +4); top: above it
     epos = emblem_side ? (emblem == "snowflake" ? [-38, -10] : [-38, -11.5]) : [0, 23];
-    translate(epos) {
+    if (what != "text") translate(epos) {
         if (emblem == "snowflake") circuit_snowflake();
         if (emblem == "pixel_cloud") pixel_cloud();
     }
@@ -494,6 +494,10 @@ if (part == "frame") frame();
 else if (part == "mat") mirror([0, 0, 1]) translate([0, 0, -mat_t]) mat();  // front down
 else if (part == "carrier") carrier();
 else if (part == "lid") lid();
+// Colour inserts that fill the lid's engraving exactly. Load them together with
+// lid.stl as one object (parts) and give each its own filament.
+else if (part == "lid_text") linear_extrude(0.6) mirror([1, 0, 0]) back_label("text");
+else if (part == "lid_emblem") linear_extrude(0.6) mirror([1, 0, 0]) back_label("emblem");
 else if (part == "assembly") assembly(0);
 else if (part == "exploded") assembly(45);
 else if (part == "back") rotate([0, 180, 0]) assembly(0);

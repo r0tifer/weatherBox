@@ -15,3 +15,6 @@ r back     "-160,-420,330,0,0,-20"    "$P" back
 r inside   "-120,-330,420,0,0,-20"    "$P" inside
 xvfb-run -a openscad -D 'part="lid"' --camera="9,-8,0,0,180,0,175" --projection=o \
   --imgsize=1200,800 --colorscheme=Tomorrow -o renders/lid_text.png weatherbox_frame.scad
+for p in lid_text lid_emblem; do
+  openscad -D "part=\"$p\"" -o "stl/$p.stl" weatherbox_frame.scad
+done
