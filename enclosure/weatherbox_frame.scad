@@ -446,17 +446,22 @@ module pixel_cloud(px = 1.4, dpx = 1.0) {
 // The Pi's lid vents sit at the viewer's right, so the side-by-side layout
 // is shifted left to stay clear of them.
 module back_label(what = "all") {
+    // raised into the open area between the keyholes and the vents
+    translate([-8, 26]) back_label_body(what);
+}
+
+module back_label_body(what) {
     tx = emblem_side && emblem != "none" ? 8 : 0;     // text block centre
     if (what != "emblem") translate([tx, 0]) {
         text(title_text, size = 7, halign = "center", valign = "center",
              font = "Liberation Sans:style=Bold");
-        translate([0, -13]) text(maker_text, size = 5, halign = "center", valign = "center",
-             font = "Liberation Serif:style=Italic");
-        translate([0, -22]) text(year_text, size = 5, halign = "center", valign = "center",
-             font = "Liberation Serif:style=Italic");
+        translate([0, -14]) text(maker_text, size = 7, halign = "center", valign = "center",
+             font = "Liberation Serif:style=Bold Italic");
+        translate([0, -26]) text(year_text, size = 7, halign = "center", valign = "center",
+             font = "Liberation Serif:style=Bold Italic");
     }
-    // side: centred on the text block (y -24.5 .. +4); top: above it
-    epos = emblem_side ? (emblem == "snowflake" ? [-38, -10] : [-38, -11.5]) : [0, 23];
+    // side: centred on the text block (y -30 .. +4); top: above it
+    epos = emblem_side ? (emblem == "snowflake" ? [-42, -12] : [-42, -14]) : [0, 23];
     if (what != "text") translate(epos) {
         if (emblem == "snowflake") circuit_snowflake();
         if (emblem == "pixel_cloud") pixel_cloud();
