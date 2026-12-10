@@ -3,7 +3,7 @@ import unittest
 from unittest import mock
 
 from tests import TESTS_DIR  # noqa: F401  (sets up sys.path)
-from epaper_station import runtime_state, settings
+from epaper_station import geocode, runtime_state, settings
 
 
 class TempStationTest(unittest.TestCase):
@@ -15,7 +15,9 @@ class TempStationTest(unittest.TestCase):
                 (settings, 'CONFIG_FILE', self.tmp.name + '/config.json'),
                 (settings, 'LEGACY_GEO_FILE', self.tmp.name + '/geo_ip.json'),
                 (settings, 'WLAN_ADDRESS_FILE', self.tmp.name + '/address'),
-                (runtime_state, 'STATE_DIR', self.tmp.name + '/run')]:
+                (runtime_state, 'STATE_DIR', self.tmp.name + '/run'),
+                # Never look up this machine's real IP location from a test
+                (geocode, 'ip_location', lambda: None)]:
             patcher = mock.patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
