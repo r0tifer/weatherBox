@@ -315,6 +315,25 @@ module vent_row(n, pitch, len, w = 2.2) {
         square([w, len], center = true);
 }
 
+// Where each board goes, inlaid in a second colour on the box floor. Positions are in
+// front-view coordinates; each label is pre-mirrored because the carrier is exported
+// mirrored (it is turned over in use), so the text reads right as you look into the box.
+label_depth = 0.4;
+carrier_labels = [
+    // [x, y, text, size]
+    [pi_x0 + pi_wd / 2, pi_y0 + pi_l / 2 + 4, "RASPBERRY PI", 4.5],
+    [pi_x0 + pi_wd / 2, pi_y0 + pi_l / 2 - 5, "POWER TO NOTCH", 3],
+    [hat_x0 + hat_l / 2, hat_y0 + hat_wd / 2, "E-PAPER DRIVER", 4],
+    [brk_x0 + brk_l / 2, brk_y0 + brk_wd / 2, "SCREEN", 3.5],
+    [scd_cx, (board_y + div_y) / 2 + 1, "SCD41", 4],
+    [bmp_cx, (board_y + div_y) / 2 + 1, "BMP280", 4],
+];
+module carrier_labels_2d() {
+    for (l = carrier_labels) translate([l[0], l[1]]) mirror([1, 0, 0])
+        text(l[2], size = l[3], halign = "center", valign = "center",
+             font = "Liberation Sans:style=Bold");
+}
+
 module carrier() {
     zc = plate_t + box_din / 2;
     difference() {
@@ -361,6 +380,8 @@ module carrier() {
         if (self_tap) for (q = concat([for (p = pi_holes) pi_pt(p)], [for (p = hat_holes) hat_pt(p)],
                                      [for (p = brk_holes) brk_pt(p)]))
             translate([q[0], q[1], 1]) cylinder(d = m25_ins_d, h = 20);
+        // board labels (filled by carrier_labels.stl)
+        translate([0, 0, plate_t - label_depth]) linear_extrude(label_depth + 1) carrier_labels_2d();
         // frame screw holes
         for (p = frame_screws()) translate([p[0], p[1], -1]) cylinder(d = frame_clear, h = plate_t + 2);
         // button: body pocket from inside, actuator hole through the wall
@@ -559,6 +580,8 @@ else if (part == "mat") mirror([0, 0, 1]) translate([0, 0, -mat_t]) mat();  // f
 // The carrier prints plate-down and is turned over (a rotation, not a mirror)
 // to fit behind the frame, so it is exported mirrored to land the right way round.
 else if (part == "carrier") mirror([1, 0, 0]) carrier();
+else if (part == "carrier_labels") mirror([1, 0, 0]) translate([0, 0, plate_t - label_depth])
+    linear_extrude(label_depth) carrier_labels_2d();
 else if (part == "lid") lid();
 // Colour inserts that fill the lid's engraving exactly. Load them together with
 // lid.stl as one object (parts) and give each its own filament.

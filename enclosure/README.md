@@ -55,6 +55,13 @@ clog finer nozzles.
 
 Approximate filament: frame 110 g, mat 40 g, carrier 150 g, lid 70 g.
 
+### Board labels on the box floor
+
+`stl/carrier_color.3mf` is the box with white labels inlaid 0.4 mm into its floor
+(RASPBERRY PI, E-PAPER DRIVER, SCREEN, SCD41, BMP280) so it is clear where each board
+goes. Slot 1 = box (black), slot 2 = labels (white). The colour change only happens in
+the few layers at the top of the floor. For a plain box, print `stl/carrier.stl` alone.
+
 ## Hardware
 
 No heat-set inserts needed: the machine screws tap their own threads into the printed
