@@ -199,6 +199,18 @@ The time sits across the top (12-hour with °F, 24-hour with °C), the outdoor w
 middle and the indoor readings at the lower left. The lower right box shows status messages,
 such as "Weather as of 10:30" when the latest weather couldn't be fetched.
 
+Arrows show which way the readings are heading: up (rising), right (steady) or down (falling).
+
+- Next to the air pressure: the barometer's change over the last 3 hours. Steady means within
+  0.02 inHg (about 0.7 hPa). Rising pressure usually brings fairer weather, falling pressure
+  unsettled weather.
+- Next to the outdoor and indoor temperatures: the change over the last hour (outdoor: 2 °F
+  or 1 °C or more; indoor: 1 °F or 0.6 °C or more).
+
+The readings are saved every 5 minutes to `/var/lib/epaper_clock/history.json` (the last 4
+hours), so the arrows carry on after a restart. With less than an hour of readings, for example
+on first start or after being unplugged for a while, there is no arrow yet.
+
 When there is nothing to report, the box takes turns every 5 minutes between:
 
 - the forecast: today's high, low and chance of rain or snow, and the next sunrise or sunset
@@ -295,6 +307,7 @@ epaper_station/            the Python package, run as python3 -m epaper_station.
   settings.py              config.json handling
   runtime_state.py         state shared between the service and render.py
   weather.py               Open-Meteo current weather and daily forecasts
+  trends.py                readings history and rising / steady / falling trends
   geocode.py               town search and legacy location resolution
 deploy/                    systemd unit, cron job and captive-portal DNS setting
 tests/                     unit tests; fakes stand in for the display and sensors
