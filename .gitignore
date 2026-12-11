@@ -3,3 +3,4 @@ personal.json
 __pycache__/
 *.pyc
 delete_me/
+dist/

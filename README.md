@@ -291,12 +291,16 @@ fresh install. Daily forecasts are fetched for later features but are not displa
 Every station updates itself from this repository's GitHub releases, so a station you've
 given away needs nothing from its owner.
 
-**To ship an update to every station:** on GitHub, open **Releases → Draft a new release**,
-create a tag such as `v1.2.0` (higher than the last one), and press **Publish release**. The
-*Release archive* workflow runs the tests and attaches `weatherbox-1.2.0.tar.gz`, its
-`.sha256` file and `get.sh` (the one-line installer) to the release. The archive holds only
-what is in `station/` (a minute or two; if the tests fail, nothing is attached and no
-station updates). Each station picks it up the next night between 3 and 5 AM.
+**To ship an update to every station:** on GitHub, open **Actions → Release → Run workflow**,
+leave **patch** selected (or pick minor/major, or type an exact version such as `1.2.0`), and
+press **Run workflow**. It runs the tests, tags the commit, creates the release and attaches
+`weatherbox-<version>.tar.gz`, its `.sha256` file and `get.sh` (the one-line installer). The
+archive holds only what is in `station/`. If the tests fail, nothing is released and no
+station updates. Each station picks it up the next night between 3 and 5 AM.
+
+The workflow only runs when you press that button (or publish a release by hand under
+**Releases → Draft a new release**, which gets the same files attached). Pushes, pull
+requests, merges and branch changes never make a release.
 
 On each station, `epaper-update.timer` runs `python3 -m epaper_station.updater run`, which:
 
@@ -325,8 +329,8 @@ read-only fine-grained token (Contents: read, this repository only) in
 `/etc/epaper_clock/github-token` (`sudo install -m 600 /dev/stdin /etc/epaper_clock/github-token`,
 paste it, then Ctrl+D).
 
-To try a release on one station first, publish it as a **pre-release**: the workflow still
-attaches the archive, but stations ignore it. Install it on your test station with
+To try a release on one station first, tick **Test release** when you run the workflow. That
+publishes a pre-release: stations ignore it. Install it on your test station with
 `... | sudo bash -s -- --version v1.2.0`. When it works, edit the release and untick
 **Set as a pre-release**; every station then takes it the next night.
 
@@ -427,7 +431,8 @@ station/                   everything that goes on the Pi (and nothing else)
 enclosure/                 picture-frame wall case: OpenSCAD source, STL/3MF files, renders
 docs/roadmap.md            the plan: phases, checklists and ideas for later
 tools/update-all.sh        run on your computer: update every station now over Tailscale
-.github/workflows/         tests on every push; release archive on every published release
+tools/build-release.sh     builds a release's files into dist/ (the Release workflow runs it)
+.github/workflows/         tests on pushes to main and on PRs; Release runs only when you start it
 ```
 
 ## Development
