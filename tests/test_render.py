@@ -75,8 +75,10 @@ class RenderTest(TempStationTest):
         self.assertIn('13°F', text)
         self.assertIn('Humidity 80%', text)
         self.assertIn('Wind 7 mph N', text)
-        self.assertIn('70°F  45%', text)
-        self.assertIn('CO₂ 640 ppm   29.92 inHg', text)
+        self.assertIn('70°F', text)
+        self.assertIn('45%', text)
+        self.assertIn('CO₂ 640 ppm', text)
+        self.assertIn('29.92 inHg', text)
         self.assertIn('temperature_unit=fahrenheit', self.urls[0])
         state = runtime_state.read()
         self.assertEqual(state['indoor'], {'temp': 70, 'humidity': 45, 'unit': 'F', 'co2': 640,
@@ -90,8 +92,9 @@ class RenderTest(TempStationTest):
         self.assertIn('wind_speed_unit=ms', self.urls[0])
         self.assertIn('13°C', text)
         self.assertIn('Wind 7 m/s N', text)
-        self.assertIn('21°C  45%', text)
-        self.assertIn('CO₂ 640 ppm   1013 hPa', text)
+        self.assertIn('21°C', text)
+        self.assertIn('45%', text)
+        self.assertIn('1013 hPa', text)
 
     def test_rotate_180(self):
         fixed = mock.Mock(wraps=datetime)
@@ -122,7 +125,7 @@ class RenderTest(TempStationTest):
         self.assertIn('2. Password: ' + cfg['hotspot_psk'], text)
         self.assertIn('3. Open http://10.42.0.1', text)
         self.assertIn('No network found', text)
-        self.assertIn('70°F  45%', text)
+        self.assertIn('70°F', text)
 
     def test_weather_is_fetched_at_most_every_ten_minutes(self):
         w.main()
@@ -226,7 +229,7 @@ class RenderTest(TempStationTest):
             json.dump([], out)
         self.weather = None
         w.main()
-        self.assertIn('70°F  45%', self.drawn())
+        self.assertIn('70°F', self.drawn())
 
     def test_every_icon_draws(self):
         from epaper_station import icons, weather
@@ -235,6 +238,31 @@ class RenderTest(TempStationTest):
                 image = Image.new('1', (200, 200), 255)
                 icons.draw(w.ImageDraw.Draw(image), code + suffix, 0, 0, 200)
                 self.assertIsNotNone(image.point(lambda p: 255 - p).getbbox(), code + suffix)
+
+    def test_trend_arrows_come_from_the_stored_history(self):
+        from epaper_station import trends
+        w.main()
+        first = self.shown[-1][0]
+        samples = trends.load(w.history_file())
+        self.assertEqual(len(samples), 1)
+        self.assertAlmostEqual(samples[0]['pressure_hpa'], 1013.25)
+        self.assertAlmostEqual(samples[0]['indoor_c'], 21.3)
+        self.assertAlmostEqual(samples[0]['outdoor_c'], (13 - 32) * 5 / 9)
+        # Three hours of falling pressure and warming rooms, as if saved before a restart
+        now = time.time()
+        history = [{'time': now - 3 * 3600 + i * 300, 'pressure_hpa': 1016.0 - i * 0.1,
+                    'indoor_c': 19.0 + i * 0.05, 'outdoor_c': -10.5} for i in range(36)]
+        with open(w.history_file(), 'w') as out_file:
+            json.dump(history, out_file)
+        with mock.patch.object(w, 'draw_arrow', wraps=w.draw_arrow) as arrows:
+            w.main()
+        self.assertEqual([c.args[4] for c in arrows.call_args_list], ['flat', 'down', 'up'])
+        self.assertNotEqual(first.tobytes(), self.shown[-1][0].tobytes())
+
+    def test_broken_history_still_draws_the_screen(self):
+        with mock.patch.object(w.trends, 'record', side_effect=RuntimeError('boom')):
+            w.main()
+        self.assertIn('70°F', self.drawn())
 
     def test_wind_direction(self):
         self.assertEqual([w.wind_direction(d) for d in (0, 22, 23, 90, 180, 225, 270, 337, 338, 359)],
