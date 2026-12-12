@@ -2,12 +2,19 @@ import json
 import os
 import stat
 import unittest
+from unittest import mock
 
 from tests.helpers import TempStationTest
 from epaper_station import settings
 
 
 class SettingsTest(TempStationTest):
+    def test_save_syncs_file_and_folder(self):
+        with mock.patch.object(settings.os, 'fsync', wraps=os.fsync) as fsync:
+            settings.save(units='metric')
+        self.assertGreaterEqual(fsync.call_count, 2)  # the file, then its folder
+        self.assertEqual(settings.load()['units'], 'metric')
+
     def test_first_load_generates_secrets(self):
         cfg = settings.load()
         self.assertEqual(cfg['hotspot_ssid'], 'WeatherStation-1A2B')

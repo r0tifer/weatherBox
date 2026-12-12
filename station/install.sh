@@ -225,11 +225,31 @@ install_system_files() {
     install -m 644 "$src/deploy/epaper-update.service" /etc/systemd/system/epaper-update.service
     install -m 644 "$src/deploy/$UPDATE_TIMER" "/etc/systemd/system/$UPDATE_TIMER"
     install -m 644 "$src/deploy/epaper_clock.cron" /etc/cron.d/epaper_clock
+    install_robustness_files "$src"
 
     systemctl daemon-reload
     systemctl enable "$SERVICE" >/dev/null
     systemctl enable --now "$UPDATE_TIMER" >/dev/null
     systemctl restart "$SERVICE"
+}
+
+install_robustness_files() {
+    # Capped log kept across reboots, WiFi power saving off, and the hardware watchdog
+    local src=$1
+    mkdir -p /etc/systemd/journald.conf.d /etc/NetworkManager/conf.d /etc/systemd/system.conf.d
+    if ! cmp -s "$src/deploy/journald-epaper.conf" /etc/systemd/journald.conf.d/60-epaper.conf; then
+        install -m 644 "$src/deploy/journald-epaper.conf" /etc/systemd/journald.conf.d/60-epaper.conf
+        systemctl restart systemd-journald || true
+    fi
+    if ! cmp -s "$src/deploy/wifi-powersave.conf" /etc/NetworkManager/conf.d/epaper-wifi-powersave.conf; then
+        # Takes effect the next time WiFi connects; reloading now would not drop the connection
+        install -m 644 "$src/deploy/wifi-powersave.conf" /etc/NetworkManager/conf.d/epaper-wifi-powersave.conf
+        nmcli general reload conf >/dev/null 2>&1 || true
+    fi
+    if ! cmp -s "$src/deploy/watchdog.conf" /etc/systemd/system.conf.d/epaper-watchdog.conf; then
+        install -m 644 "$src/deploy/watchdog.conf" /etc/systemd/system.conf.d/epaper-watchdog.conf
+        systemctl daemon-reexec || true
+    fi
 }
 
 # ---------------------------------------------------------------------------------------------

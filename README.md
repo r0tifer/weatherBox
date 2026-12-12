@@ -187,6 +187,8 @@ again to update the station. It:
 - installs the `epaper-station` service (network monitor, sensors and web page), the cron job
   that redraws the screen every minute, the nightly update timer and the captive-portal DNS
   setting
+- caps the system log, turns WiFi power saving off and turns on the hardware watchdog (see
+  [Troubleshooting](#troubleshooting))
 - checks the web page responds and, once the boot changes are active, draws the screen and
   reports which sensors it found
 - prints the hotspot name and password; a log of the run is kept in
@@ -413,9 +415,20 @@ commercial use.
 |---------|----------------------|
 | `sudo systemctl status epaper-station` | service state |
 | `sudo journalctl -u epaper-station -f` | network monitor, sensor and web app log |
+| `sudo journalctl -t epaper-render` | the once-a-minute screen redraw's log (weather and display errors) |
+| `journalctl -k -b -1` | kernel log from before the last reboot, after a crash or hang |
 | `cd /opt/epaper_clock && sudo python3 -m epaper_station.render` | redraw the screen now |
 | `sudo i2cdetect -y 1` | sensors on the I²C bus: `62` is the SCD41, `77` (or `76`) the BMP280 |
 | `sudo systemctl stop epaper-station && cd /opt/epaper_clock && sudo python3 -m epaper_station.sensors` | one reading straight from the sensors (start the service again afterwards) |
+
+The installer also keeps the station steady when nobody is watching it:
+
+- The system log is kept across reboots but capped at 32 MB, so it can't fill the SD card.
+- WiFi power saving is off. With it on, the Pi's radio can stop answering the web page and
+  SSH while its own outgoing traffic still works.
+- The Pi's hardware watchdog is on: if the system hangs for 15 seconds, it reboots itself.
+- Settings and saved WiFi networks are flushed to the SD card as they are saved, so a power
+  cut straight afterwards can't leave an empty file.
 
 If the screen stays blank, check that SPI is on (`ls /dev/spidev0.0`) and that the panel's
 ribbon is fully seated in the driver board. After a failed update the render log says "The
@@ -449,7 +462,8 @@ station/                   everything that goes on the Pi (and nothing else)
     geocode.py             town search and legacy location resolution
     updater.py             nightly updates from GitHub releases, with rollback
     data/daily.json        words and quotes of the day
-  deploy/                  systemd units (service, update timer), cron job and captive-portal DNS
+  deploy/                  systemd units (service, update timer), cron job, captive-portal DNS,
+                           log cap, WiFi power-save and watchdog settings
   tests/                   unit tests; fakes stand in for the display and sensors
   requirements-dev.txt     packages the tests need on a development machine
 enclosure/                 picture-frame wall case: OpenSCAD source, STL/3MF files, renders

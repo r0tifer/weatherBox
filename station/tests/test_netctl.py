@@ -127,6 +127,11 @@ class KeyfileTest(unittest.TestCase):
         self.assertIn(['nmcli', 'connection', 'delete', 'id', 'Home Net'], self.fake.calls)
         self.assertEqual(self.fake.calls[-1][:3], ['nmcli', 'connection', 'load'])
 
+    def test_keyfile_is_synced_to_disk(self):
+        with mock.patch.object(netctl.os, 'fsync', wraps=os.fsync) as fsync:
+            netctl.add_network('Home Net', 'password123', 'wpa-psk')
+        fsync.assert_called()
+
     def test_wpa3_hidden_network(self):
         netctl.add_network('Hidden', 'password123', 'sae', hidden=True)
         text = self.keyfile()

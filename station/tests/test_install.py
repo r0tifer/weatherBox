@@ -268,6 +268,21 @@ class InstallAppTest(unittest.TestCase):
         self.assertIn('WorkingDirectory=/opt/epaper_clock\n', service)
         self.assertIn('ExecStart=/usr/bin/python3 -m epaper_station.updater run\n', service)
 
+    def test_robustness_files(self):
+        def read(name):
+            with open(os.path.join(PROJECT_DIR, 'deploy', name)) as in_file:
+                return in_file.read()
+        self.assertIn('| /usr/bin/systemd-cat -t epaper-render', read('epaper_clock.cron'))
+        journal = read('journald-epaper.conf')
+        self.assertIn('[Journal]\n', journal)
+        self.assertIn('SystemMaxUse=32M\n', journal)
+        self.assertIn('wifi.powersave = 2\n', read('wifi-powersave.conf'))
+        self.assertIn('RuntimeWatchdogSec=15\n', read('watchdog.conf'))
+        with open(INSTALL_SH) as in_file:
+            installer = in_file.read()
+        for name in ('journald-epaper.conf', 'wifi-powersave.conf', 'watchdog.conf'):
+            self.assertIn('$src/deploy/' + name, installer)
+
 
 if __name__ == '__main__':
     unittest.main()
