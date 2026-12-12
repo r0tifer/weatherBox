@@ -102,12 +102,20 @@ button:disabled { opacity: 0.4; cursor: default; }
 .flash.error { background: var(--error-bg); color: var(--error-text); }
 .error-text { color: var(--error-text); }
 .network-list { margin: 0; }
+/* A long list scrolls inside its box, so the password and Connect button stay in view in small
+   windows such as the Mac's fixed-size WiFi sign-in window. */
+.network-scroll {
+  max-height: max(150px, calc(100vh - 400px));
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border);
+}
+.network-scroll .network:last-child { border-bottom: 0; }
 .network {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: 0;
-  padding: 10px 4px;
+  padding: 8px 4px;
   font-weight: 400;
   border-bottom: 1px solid var(--border);
 }
