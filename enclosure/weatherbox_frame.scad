@@ -46,15 +46,29 @@ pi_wd = 56;
 pi_holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]];
 pi_usb_x = 10.6;                     // micro-USB centre from the SD-card end
 
-// Waveshare e-Paper Driver HAT: 65 x 30.2 (Pi Zero footprint, holes 58 x 23)
-hat_l = 65;
-hat_wd = 30.2;
-hat_holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.7], [61.5, 26.7]];
+// Waveshare e-Paper driver board, measured by Mike (Dec 8): 65.4 x 30.4,
+// holes 60.57 x 26 centre to centre. It joins the panel's breakout board by
+// a 200 mm ribbon, so it can sit anywhere in the box.
+hat_l = 65.4;
+hat_wd = 30.4;
+hat_hx = 60.57;  hat_hy = 26;
+hat_holes = [for (i = [-1, 1], j = [-1, 1]) [hat_l / 2 + i * hat_hx / 2, hat_wd / 2 + j * hat_hy / 2]];
+
+// Panel breakout (FPC adapter) board, measured: 32 x 18, holes 27.54 x 13.5.
+// The panel's ribbon tail reaches 20.87 mm from the glass to this board, so it
+// mounts right under the ribbon slot.
+brk_l = 32;
+brk_wd = 18;
+brk_hx = 27.54;  brk_hy = 13.5;
+brk_holes = [for (i = [-1, 1], j = [-1, 1]) [brk_l / 2 + i * brk_hx / 2, brk_wd / 2 + j * brk_hy / 2]];
+brk_standoff = 4;
 
 // Sensor boards slide edge-first into card guides. Set these to the
 // width of YOUR boards (the edge that sits in the guides) + nothing.
-scd_board_w = 22.0;                  // generic blue SCD41 board: measure!
-bmp_board_w = 17.9;                  // Adafruit BMP280 2651: 19.2 x 17.9
+// Boards stand on edge in the guides; bw is the side across the guides, the
+// other side points towards the lid. Measured by Mike (Dec 8).
+scd_board_w = 21.6;                  // generic SCD41 board, 21.6 x 13.5
+bmp_board_w = 25.52;                 // Adafruit BMP280 2651 (STEMMA QT), 25.52 x 17.75
 board_t = 1.6;
 
 // Adafruit 1490 tactile button: 6 x 6 mm body, round actuator
@@ -75,6 +89,13 @@ mat_t    = 2.4;
 mould_w  = 20;                       // frame moulding width (front view)
 frame_d  = 16;                       // frame depth at the outer bead
 lip      = 4;                        // how far the frame lip overlaps the mat
+
+// Text debossed on the back of the lid
+title_text = "weatherBox";
+maker_text = "Michael Levesque";
+year_text  = "2026";
+emblem     = "pixel_cloud";       // "snowflake", "pixel_cloud" or "none"
+emblem_side = true;              // true: emblem left of the text; false: above it
 
 // ---------------- Shadow box ----------------
 wall   = 2.4;
@@ -112,7 +133,8 @@ screw_u = 7.5;                       // frame screws, from the outer edge
 
 // Layout inside the box (front view coordinates)
 pi_x0 = -90;  pi_y0 = -56;           // Pi stands upright, micro-USB faces left
-hat_x0 = -hat_l / 2;  hat_y0 = 29;   // HAT under the ribbon slot
+hat_x0 = 22;  hat_y0 = 2;             // driver board, middle right
+brk_x0 = -brk_l / 2;                 // breakout board, just under the ribbon slot
 div_y = -30;                         // top of the sensor chamber
 div_x = -22;                         // left side of the sensor chamber
 gap_x0 = 34;  gap_x1 = 46;           // double wall between SCD41 and BMP280
@@ -125,6 +147,7 @@ lid_screws = [[-bx + 3.5, -by + 3.5], [bx - 3.5, -by + 3.5], [-bx + 3.5, by - 3.
               [(gap_x0 + gap_x1) / 2, -by + 3.5]];
 keyholes = [[-60, 44], [60, 44]];    // 120 mm apart, centre of the big hole
 
+brk_y0 = pnl_top + 0.5 - 1 - brk_wd;    // top edge 1 mm below the ribbon slot
 Z_fb = lid_t + box_din + plate_t;    // assembly z of the frame's back face
 
 echo(str("Frame outer: ", outer_w, " x ", outer_h, " mm, depth from wall ",
@@ -188,6 +211,51 @@ module frame() {
     }
 }
 
+// ---------------- One-piece frame + mat (two colours) ----------------
+// The mat fills the frame's recess, so the frame and mat print together with
+// the AMS: wood for the frame, white for the mat. The panel drops into a pocket
+// in the back. Frame coordinates: z = 0 is the back face.
+op_pocket = pnl_t + 0.65;            // panel + ~1 mm foam tape, compressed
+
+module op_window_cut() {
+    // vertical window up to the bevel, then the 45 degree bevel to the front
+    translate([0, win_cy, 0]) {
+        translate([0, 0, -1]) linear_extrude(reb_d - mat_t + 1 + eps) square([win_w, win_h], center = true);
+        hull() {
+            translate([0, 0, reb_d - mat_t]) linear_extrude(eps) square([win_w, win_h], center = true);
+            translate([0, 0, reb_d]) linear_extrude(eps + 0.01)
+                square([win_w + 2 * mat_t, win_h + 2 * mat_t], center = true);
+        }
+    }
+}
+
+module op_pocket_cut() {
+    translate([0, pnl_cy, -1]) linear_extrude(op_pocket + 1)
+        square([pnl_w + 0.5, pnl_h + 0.5], center = true);
+    // room for the ribbon to leave the top edge
+    translate([0, pnl_top, -1]) linear_extrude(op_pocket + 1)
+        translate([-(fpc_w + 6) / 2, -1]) square([fpc_w + 6, reb_h / 2 - pnl_top + 1]);
+}
+
+// white: the visible mat, from the top of the panel pocket to the lip
+module onepiece_mat() {
+    difference() {
+        translate([0, 0, op_pocket]) linear_extrude(reb_d - op_pocket) square([reb_w, reb_h], center = true);
+        op_window_cut();
+        op_pocket_cut();
+    }
+}
+
+// wood: the frame plus the hidden ring around the panel pocket
+module onepiece_frame() {
+    frame();
+    difference() {
+        linear_extrude(op_pocket + eps) square([reb_w + 0.02, reb_h + 0.02], center = true);
+        op_pocket_cut();
+        op_window_cut();
+    }
+}
+
 // ---------------- Mat ----------------
 // Modelled back face at z = 0, front face at z = mat_t, fence behind (z < 0).
 module mat() {
@@ -223,6 +291,7 @@ module standoff(d_ins, h, od = 6.5) {
 
 function pi_pt(p) = [pi_x0 + p[1], pi_y0 + p[0]];   // Pi upright: long side vertical
 function hat_pt(p) = [hat_x0 + p[0], hat_y0 + p[1]];
+function brk_pt(p) = [brk_x0 + p[0], brk_y0 + p[1]];
 
 module card_guides(cx, bw) {
     // two posts with slots facing each other; the board slides in from the lid side
@@ -258,6 +327,8 @@ module carrier() {
                 standoff(m25_ins_d, pi_standoff + eps);
             for (p = hat_holes) translate(concat(hat_pt(p), plate_t - eps))
                 standoff(m25_ins_d, hat_standoff + eps);
+            for (p = brk_holes) translate(concat(brk_pt(p), plate_t - eps))
+                standoff(m25_ins_d, brk_standoff + eps, 5.5);
             // sensor chamber walls (full height, the lid closes them)
             translate([div_x - 1, div_y - 1, plate_t - eps]) cube([bx - div_x + 2, 2, box_din]);
             translate([div_x - 1, -by - eps, plate_t - eps]) cube([2, div_y - -by + 1, box_din]);
@@ -266,8 +337,9 @@ module carrier() {
             // card guides
             card_guides(scd_cx, scd_board_w);
             card_guides(bmp_cx, bmp_board_w);
-            // button sleeve on the right wall
-            translate([bx - 7, btn_y - 5, zc - 5]) cube([7 + eps, 10, 10]);
+            // button sleeve on the right wall, built up from the plate so it
+            // needs no supports
+            translate([bx - 7, btn_y - 5, plate_t - eps]) cube([7 + eps, 10, zc + 5 - plate_t]);
             // cable tie anchor near the power notch
             translate([-bx + 2, -30, plate_t - eps]) difference() {
                 cube([6, 8, 6]);
@@ -320,6 +392,77 @@ module keyhole_cut() {
     }
 }
 
+// A snowflake drawn as circuit traces: six arms with side branches, each ending in a
+// solder pad, around a little chip. Lines are 1.2 mm so they engrave cleanly.
+module trace(a, b, w = 1.2) hull() { translate(a) circle(d = w, $fn = 16); translate(b) circle(d = w, $fn = 16); }
+module pad(d = 3.0, hole = 1.1) difference() { circle(d = d, $fn = 24); circle(d = hole, $fn = 16); }
+
+module circuit_snowflake(r = 14) {
+    for (k = [0 : 5]) rotate(k * 60 + 90) {
+        trace([3.6, 0], [r - 1.5, 0]);
+        translate([r, 0]) pad();
+        // branches with vias
+        for (s = [-1, 1]) {
+            trace([r * 0.45, 0], [r * 0.45 + 3.2, s * 3.2]);
+            translate([r * 0.45 + 3.2 + 0.9, s * (3.2 + 0.9)]) pad(2.2, 0.8);
+            trace([r * 0.72, 0], [r * 0.72 + 2.2, s * 2.2]);
+        }
+    }
+    // the chip in the middle, with a pin-1 dot
+    difference() {
+        rotate(45) square(5.2, center = true);
+        rotate(45) square(3.0, center = true);
+    }
+}
+
+// An 8-bit cloud raining ones and zeros.
+cloud_bitmap = [
+    ".......#####........",
+    ".....#########......",
+    "....###########.###.",
+    "..#################.",
+    ".###################",
+    "####################",
+    "####################",
+    ".##################."];
+digit_bitmaps = [
+    ["###", "#.#", "#.#", "#.#", "###"],   // 0
+    [".#.", "##.", ".#.", ".#.", "###"]];  // 1
+
+module bitmap(rows, px) {
+    for (r = [0 : len(rows) - 1], c = [0 : len(rows[r]) - 1])
+        if (rows[r][c] == "#")
+            translate([c * px, -r * px]) square(px + 0.01);  // solid pixels: gaps under 0.4 mm would not print
+}
+
+module pixel_cloud(px = 1.4, dpx = 1.0) {
+    translate([-10 * px, 14]) bitmap(cloud_bitmap, px);
+    for (d = [[-11, 0, 1], [-4, 0, 0], [3, 0, 1], [10, 0, 1],
+              [-7.5, 1, 0], [-0.5, 1, 1], [6.5, 1, 0]])
+        translate([d[0] - 1.5 * dpx, -1 - d[1] * 7.5]) bitmap(digit_bitmaps[d[2]], dpx);
+}
+
+// The text block and emblem as seen from behind (x to the viewer's right).
+// The Pi's lid vents sit at the viewer's right, so the side-by-side layout
+// is shifted left to stay clear of them.
+module back_label(what = "all") {
+    tx = emblem_side && emblem != "none" ? 8 : 0;     // text block centre
+    if (what != "emblem") translate([tx, 0]) {
+        text(title_text, size = 7, halign = "center", valign = "center",
+             font = "Liberation Sans:style=Bold");
+        translate([0, -13]) text(maker_text, size = 5, halign = "center", valign = "center",
+             font = "Liberation Serif:style=Italic");
+        translate([0, -22]) text(year_text, size = 5, halign = "center", valign = "center",
+             font = "Liberation Serif:style=Italic");
+    }
+    // side: centred on the text block (y -24.5 .. +4); top: above it
+    epos = emblem_side ? (emblem == "snowflake" ? [-38, -10] : [-38, -11.5]) : [0, 23];
+    if (what != "text") translate(epos) {
+        if (emblem == "snowflake") circuit_snowflake();
+        if (emblem == "pixel_cloud") pixel_cloud();
+    }
+}
+
 module lid() {
     difference() {
         union() {
@@ -347,10 +490,9 @@ module lid() {
         // vents over the sensor bays
         for (b = [[scd_cx, 8], [bmp_cx, 8]]) translate([b[0], (-by + div_y) / 2, -1])
             linear_extrude(lid_t + 2) vent_row(b[1], 5, 22);
-        // name debossed on the wall side (mirrored so it reads from behind)
-        translate([0, -5, -eps]) linear_extrude(0.6) mirror([1, 0, 0])
-            text("weatherBox", size = 7, halign = "center", valign = "center",
-                 font = "Liberation Sans:style=Bold");
+        // name, maker's mark and emblem debossed on the wall side. Laid out as seen
+        // from behind, then mirrored into the model's coordinates.
+        translate([0, 0, -eps]) linear_extrude(0.6) mirror([1, 0, 0]) back_label();
     }
 }
 
@@ -373,6 +515,7 @@ module electronics_dummy(z0) {
     color([0.1, 0.5, 0.2]) translate([pi_x0, pi_y0, z0 - pi_standoff - 1.4]) cube([pi_wd, pi_l, 1.4]);
     color([0.75, 0.75, 0.78]) translate([pi_x0 + 2, pi_y0 + pi_l - 21, z0 - pi_standoff - 1.4 - 16]) cube([53, 21, 16]);
     color([0.1, 0.3, 0.6]) translate([hat_x0, hat_y0, z0 - hat_standoff - 1.4]) cube([hat_l, hat_wd, 1.4]);
+    color([0.1, 0.3, 0.6]) translate([brk_x0, brk_y0, z0 - brk_standoff - 1.4]) cube([brk_l, brk_wd, 1.4]);
     color([0.1, 0.25, 0.6]) translate([scd_cx - scd_board_w / 2, board_y - 0.8, z0 - 20]) cube([scd_board_w, 1.6, 18]);
     color([0.2, 0.2, 0.2]) translate([bmp_cx - bmp_board_w / 2, board_y - 0.8, z0 - 20]) cube([bmp_board_w, 1.6, 18]);
 }
@@ -393,9 +536,15 @@ module assembly(ex = 0) {
 }
 
 if (part == "frame") frame();
+else if (part == "onepiece_frame") onepiece_frame();
+else if (part == "onepiece_mat") onepiece_mat();
 else if (part == "mat") mirror([0, 0, 1]) translate([0, 0, -mat_t]) mat();  // front down
 else if (part == "carrier") carrier();
 else if (part == "lid") lid();
+// Colour inserts that fill the lid's engraving exactly. Load them together with
+// lid.stl as one object (parts) and give each its own filament.
+else if (part == "lid_text") linear_extrude(0.6) mirror([1, 0, 0]) back_label("text");
+else if (part == "lid_emblem") linear_extrude(0.6) mirror([1, 0, 0]) back_label("emblem");
 else if (part == "assembly") assembly(0);
 else if (part == "exploded") assembly(45);
 else if (part == "back") rotate([0, 180, 0]) assembly(0);

@@ -11,6 +11,8 @@ black shadow box behind it that holds the electronics and hangs on two screws.
 | ![Hero](renders/hero.png) | ![Exploded](renders/exploded.png) |
 | ![Back](renders/back.png) | ![Inside, lid off](renders/inside.png) |
 
+![Engraving on the back cover](renders/lid_text.png)
+
 The renders show the parts lying face up (or face down for the back). The screen
 contents are a stand-in.
 
@@ -30,10 +32,13 @@ both nozzles, so print it in one colour on the main nozzle.
 
 | File | Colour | Orientation | Notes |
 |---|---|---|---|
-| `stl/frame.stl` | **Wood** | Back face down (as exported) | 0.12–0.16 mm layers for a smooth cove. No supports. The 4 mm lip over the mat overhangs; any sag is hidden behind the mat. |
+| `stl/frame_mat_onepiece.3mf` | **Wood** + **White** | Back face down (as saved) | **Recommended:** frame and mat in one two-colour print (frame = filament slot 1, mat = slot 2). The mat fills the recess, so the lip no longer overhangs. The panel drops into a pocket in the back. Use tree(auto) supports on build plate only for the short ledges over the panel pocket. Separate STLs: `onepiece_frame.stl`, `onepiece_mat.stl`. |
+| `stl/frame.stl` | **Wood** | Back face down (as exported) | 0.12–0.16 mm layers for a smooth cove. **Needs supports under the lip**: the 4 mm lip over the mat overhangs the opening with nothing below it and sags into strands without them. Use tree(auto) supports, on build plate only; they form a ring inside the opening and snap off the hidden underside. Turn on Avoid crossing walls to cut stringing. |
 | `stl/mat.stl` | **White** | Front face down (as exported) | Textured PEI gives the mat a paper-like finish. The window bevel is 45°, so no supports. |
 | `stl/carrier.stl` | **Black** | Plate down (as exported) | Plate with the shadow box, standoffs, sensor bays and vents. No supports. |
-| `stl/lid.stl` | **Black** (or Grey) | Wall side down (as exported) | Keyhole hangers, vents and a debossed name. No supports. |
+| `stl/lid.stl` | **Black** (or Grey) | Wall side down (as exported) | Keyhole hangers, vents, and "weatherBox / Michael Levesque / 2026" debossed 0.6 mm into the back beside a pixel-art cloud raining ones and zeros (`title_text`, `maker_text`, `year_text`; set `emblem` to `"snowflake"` for a circuit-board snowflake or `"none"`, and `emblem_side = false` to put it above the text). No supports. |
+| `stl/lid_text.stl`, `stl/lid_emblem.stl` | **White** (or any accent) | Import together with `lid.stl` | Colour inserts that fill the lid's engraving flush. In Bambu Studio select all three files in one import and answer **Yes** to loading them as one object with multiple parts, then give each insert its own filament. They only occupy the first 0.6 mm, so the colour change costs a few layers. |
+| `stl/lid_color.3mf` | Black + White | As saved | The lid and both inserts as one multi-colour object, filament slot 1 (lid) and slot 2 (engraving) pre-assigned for Bambu Studio. Rebuild with `python3 tools/make_3mf.py lid [text_slot] [cloud_slot]` after re-exporting the STLs. |
 
 Suggested colour scheme: **Wood frame, White mat, Black box and lid.** The white mat
 matches the e-paper's paper-white background, the wood makes it read as a real picture
@@ -55,10 +60,10 @@ Approximate filament: frame 110 g, mat 40 g, carrier 150 g, lid 70 g.
 | Qty | Part | Where |
 |---|---|---|
 | 15 | M3 heat-set insert (hole 4.0 mm, up to 6 mm long) | 8 in the frame's back, 7 in the box's screw bosses |
-| 8 | M2.5 heat-set insert (hole 3.6 mm, up to 4.5 mm long) | Pi and driver HAT standoffs |
+| 12 | M2.5 heat-set insert (hole 3.6 mm, up to 4.5 mm long) | Pi, driver board and breakout board standoffs |
 | 8 | M3 × 8 pan or button head | Plate to frame |
 | 7 | M3 × 8 flat (countersunk) head | Lid to box, so the lid sits flat on the wall |
-| 8 | M2.5 × 6 | Pi and HAT |
+| 12 | M2.5 × 6 | Pi, driver board and breakout board |
 | 2 | Wall screws, head 6–8.5 mm, shank 4 mm or less | Keyholes, 120 mm apart, level |
 | — | 1 mm foam tape or felt strips | Between the plate and the back of the panel |
 
@@ -72,18 +77,20 @@ If your inserts need a different hole size, change `m3_ins_d` or `m25_ins_d` in 
    not the split of the top and bottom margins; the model assumes 9.78 mm on the ribbon
    side and 3.5 mm on the other. If the image is off, change `aa_fpc` and print the mat
    again.
-2. **Measure the SCD41 board.** The generic blue board's size isn't published. Set
-   `scd_board_w` to the width of the edge that slides into the card guides. The BMP280 is
-   preset to Adafruit's 17.9 mm (`bmp_board_w`).
-3. Check that the driver HAT's mounting holes match the Pi Zero pattern (58 × 23 mm).
-   If they don't, change `hat_holes`.
+2. The board sizes are measured from the actual parts (Dec 8): driver board 65.4 × 30.4 mm
+   with holes 60.57 × 26 mm apart, panel breakout board 32 × 18 mm with holes
+   27.54 × 13.5 mm apart, SCD41 board 21.6 × 13.5 mm, BMP280 25.52 × 17.75 mm. The sensor
+   boards stand on edge in their guides with the long side across (`scd_board_w`,
+   `bmp_board_w`).
 
 ## Layout and airflow
 
 Seen from the front:
 
-- **Top centre:** the driver HAT, right below the slot that the panel's ribbon passes
-  through. **The ribbon is at the top**, so the software must rotate the image 180°.
+- **Top centre:** the panel's small breakout board, right below the slot that the
+  panel's ribbon passes through (the ribbon tail is only 20.87 mm long).
+  **The ribbon is at the top**, so the software must rotate the image 180°.
+- **Middle right:** the driver board, joined to the breakout board by its 200 mm cable.
 - **Left:** the Pi 3B stands upright with its micro-USB socket facing the left wall. The
   power cable plugs in through a notch in that wall and runs down the wall, hidden behind
   the frame. A right-angle (downward) micro-USB plug looks neatest. A small anchor next to
@@ -103,8 +110,9 @@ Seen from the front:
 ## Assembly
 
 1. Melt the inserts in: 8 × M3 in the frame's back, 7 × M3 in the box's bosses,
-   8 × M2.5 in the Pi and HAT standoffs.
-2. Mount the Pi and the HAT. Turn the HAT so its ribbon socket faces the slot.
+   12 × M2.5 in the Pi, driver board and breakout board standoffs.
+2. Mount the Pi, the driver board and the breakout board. Turn the breakout board so
+   its ribbon socket faces the slot, and connect it to the driver board.
 3. Wire the sensors (see the wiring table in `TODO.md`, Phase 2), slide them into their
    guides, then push the button into its sleeve from inside.
 4. Lay the frame face down on a towel. Drop in the mat (bevel towards the front), then
@@ -112,7 +120,7 @@ Seen from the front:
    locating fence.
 5. Put foam tape or felt on the plate where the panel will rest, feed the ribbon through
    the slot without folding it sharply, and screw the plate to the frame (8 × M3 × 8).
-   Connect the ribbon to the HAT.
+   Connect the panel's ribbon to the breakout board.
 6. Fit the lid (7 × M3 × 8 flat head), with the power cable in its notch.
 7. Hang it on two screws, 120 mm apart and level. From the front, the screws are 34 mm
    below the top edge of the frame.

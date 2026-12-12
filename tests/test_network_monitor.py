@@ -244,6 +244,16 @@ class MonitorTest(unittest.TestCase):
         self.advance(NetworkMonitor.MESSAGE_TTL)
         self.assertEqual(self.state['message'], '')
 
+    def test_button_message_is_drawn_and_expires(self):
+        self.advance(1)
+        renders = self.renders
+        self.monitor.show_message('IP 10.0.1.126 on Home', 60)
+        self.monitor.step()
+        self.assertEqual(self.state['message'], 'IP 10.0.1.126 on Home')
+        self.assertEqual(self.renders, renders + 1)
+        self.advance(60)
+        self.assertEqual(self.state['message'], '')
+
     def test_hotspot_start_failure_retries_later(self):
         def broken_start(ssid, psk):
             raise RuntimeError('wifi blocked')

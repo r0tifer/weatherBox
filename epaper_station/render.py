@@ -17,7 +17,7 @@ import time
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import display, geocode, icons, netctl, runtime_state, settings, weather as weather_source
+from . import display, extras, geocode, icons, netctl, runtime_state, settings, trends, weather as weather_source
 
 CACHE_DIR = '/var/lib/epaper_clock'
 FONT_DIR = '/usr/share/fonts/truetype/dejavu'
@@ -26,6 +26,9 @@ SCREEN_WIDTH = 800
 SCREEN_HEIGHT = 480
 
 WEATHER_REFRESH = 600     # seconds; fetch weather at most this often, use the cache in between
+IP_LOCATION_REFRESH = 86400  # seconds; look up the IP location again at most once a day
+IP_LOCATION_RETRY = 3600     # seconds; wait this long after a failed lookup
+APPROX_MESSAGE = 'Approximate location. Choose your town in Settings.'
 SENSOR_MAX_AGE = 300      # seconds; older indoor readings show "Sensor error"
 
 BLACK = 0
@@ -96,8 +99,69 @@ def load_cache(cfg):
     return None, None
 
 
+def history_file():
+    return os.path.join(CACHE_DIR, 'history.json')
+
+
+def ip_location_file():
+    return os.path.join(CACHE_DIR, 'ip_location.json')
+
+
+def ip_guess(cfg, online, now=None):
+    """The place guessed from the IP address (cached), or None."""
+    now = time.time() if now is None else now
+    try:
+        with open(ip_location_file()) as in_file:
+            cached = json.load(in_file)
+        if not isinstance(cached, dict):
+            cached = {}
+    except (OSError, ValueError):
+        cached = {}
+    place = cached.get('place')
+    if place is not None:
+        try:
+            geocode.validate(place)
+        except (KeyError, TypeError, ValueError):
+            place = None
+    fetched = cached.get('fetched', 0)
+    attempted = cached.get('attempted', 0)
+    fresh = place is not None and 0 <= now - fetched < IP_LOCATION_REFRESH
+    retry_wait = 0 <= now - attempted < IP_LOCATION_RETRY
+    if online and not fresh and not retry_wait:
+        found = geocode.ip_location()
+        cached = {'place': found or place, 'fetched': now if found else fetched, 'attempted': now}
+        try:
+            os.makedirs(CACHE_DIR, exist_ok=True)
+            with open(ip_location_file(), 'w') as out_file:
+                json.dump(cached, out_file)
+        except OSError:
+            logging.exception('Could not save the IP location')
+        if found and not cfg.get('timezone'):
+            # Keep the clock local too. Choosing a town in Settings sets it properly.
+            try:
+                netctl.set_timezone(found['timezone'])
+            except Exception:
+                logging.exception('Could not set the time zone')
+        place = found or place
+    return place
+
+
 def get_weather(cfg, online):
-    """Returns (weather or None, time of a stale reading or None, error text)."""
+    """Returns (weather or None, time of a stale reading or None, error text).
+
+    Until a town is chosen, the weather is for a place guessed from the IP address: cfg's
+    place_name is then set to the guess (in this copy only; nothing is saved)."""
+    if cfg['latitude'] is None and cfg['location_migration'] != 'pending':
+        guess = ip_guess(cfg, online)
+        if guess is not None:
+            guessed = dict(cfg, latitude=guess['lat'], longitude=guess['lon'])
+            weather, stale_since, error = _get_weather(guessed, online)
+            cfg['place_name'] = guess['label']
+            return weather, stale_since, error or APPROX_MESSAGE
+    return _get_weather(cfg, online)
+
+
+def _get_weather(cfg, online):
     error = ''
     old_cfg = dict(cfg)
     migrated = False
@@ -174,6 +238,22 @@ def indoor_reading(state, units, now=None):
     return indoor
 
 
+def current_trends(state, weather, stale_since, indoor, now=None):
+    """Records the current readings and returns {'pressure', 'indoor', 'outdoor'}: each 'up',
+    'flat', 'down' or None (not enough history yet)."""
+    raw = state.get('sensors') if indoor is not None else None
+    raw = raw if isinstance(raw, dict) else {}
+    outdoor_c = None
+    if weather and not stale_since and isinstance(weather.get('temp'), (int, float)):
+        outdoor_c = weather['temp']
+        if UNITS[weather['units']]['temp'] == 'F':
+            outdoor_c = (outdoor_c - 32) * 5 / 9
+    samples = trends.record(history_file(), now=now, pressure_hpa=raw.get('pressure_hpa'),
+                            indoor_c=raw.get('temp_c'), outdoor_c=outdoor_c)
+    return {name: trends.trend(samples, key, now=now) for name, key in
+            (('pressure', 'pressure_hpa'), ('indoor', 'indoor_c'), ('outdoor', 'outdoor_c'))}
+
+
 # ---------------------------------------------------------------------------------------------
 # Drawing
 
@@ -220,7 +300,30 @@ def draw_header(draw, time_now, units):
         draw.text((780, y), text, font=font(30), fill=BLACK, anchor='ra')
 
 
-def draw_weather(draw, place, weather):
+def draw_arrow(draw, x, y, size, direction):
+    """Draws a trend arrow size pixels square with its top left corner at (x, y). Returns the
+    width used (0 if direction is None)."""
+    if direction not in (trends.UP, trends.FLAT, trends.DOWN):
+        return 0
+    head = size // 2
+    shaft = max(3, size // 5)
+    mid = x + size // 2
+    if direction == trends.FLAT:
+        mid_y = y + size // 2
+        draw.rectangle((x, mid_y - shaft // 2, x + size - head, mid_y + (shaft - 1) // 2), fill=BLACK)
+        draw.polygon([(x + size - head, y + size // 2 - head + 1), (x + size, mid_y),
+                      (x + size - head, y + size // 2 + head - 1)], fill=BLACK)
+    elif direction == trends.UP:
+        draw.polygon([(x + 1, y + head), (mid, y), (x + size - 1, y + head)], fill=BLACK)
+        draw.rectangle((mid - shaft // 2, y + head, mid + (shaft - 1) // 2, y + size), fill=BLACK)
+    else:
+        draw.rectangle((mid - shaft // 2, y, mid + (shaft - 1) // 2, y + size - head), fill=BLACK)
+        draw.polygon([(x + 1, y + size - head), (mid, y + size), (x + size - 1, y + size - head)],
+                     fill=BLACK)
+    return size
+
+
+def draw_weather(draw, place, weather, trend=None):
     units = UNITS[weather['units']]
     if weather['icon']:
         icons.draw(draw, weather['icon'], 590, 112, 196)
@@ -228,7 +331,9 @@ def draw_weather(draw, place, weather):
               fill=BLACK)
     temperature = '{}°{}'.format(weather['temp'], units['temp'])
     draw.text((20, 150), temperature, font=font(80, True), fill=BLACK)
-    x = 40 + draw.textlength(temperature, font=font(80, True))
+    x = 20 + draw.textlength(temperature, font=font(80, True))
+    arrow = draw_arrow(draw, int(x) + 8, 178, 36, trend)
+    x += 20 + (arrow + 12 if arrow else 0)
     wind = 'Wind {} {}'.format(weather['wind_speed'], units['speed'])
     if weather['wind_deg'] is not None:
         wind += ' ' + wind_direction(weather['wind_deg'])
@@ -246,30 +351,45 @@ def draw_place_only(draw, place):
 
 def draw_setup_panel(draw, cfg):
     # Shown instead of the weather while the station runs its own WiFi hotspot
-    draw.text((20, 110), 'WiFi setup', font=font(36, True), fill=BLACK)
+    draw.text((20, 108), 'WiFi setup', font=font(36, True), fill=BLACK)
+    # Until an admin password is chosen, the setup page takes the hotspot password
+    login = ('4. Log in with your admin password' if cfg.get('admin_password_hash')
+             else '4. Log in with the same password')
     for i, line in enumerate(('1. Join WiFi: ' + cfg['hotspot_ssid'],
                               '2. Password: ' + cfg['hotspot_psk'],
-                              '3. Open http://' + netctl.HOTSPOT_IP)):
-        draw.text((20, 165 + 48 * i), fit(draw, line, font(34), 760), font=font(34), fill=BLACK)
+                              '3. Open http://' + netctl.HOTSPOT_IP,
+                              login)):
+        draw.text((20, 154 + 41 * i), fit(draw, line, font(32), 760), font=font(32), fill=BLACK)
 
 
-def draw_indoor(draw, indoor):
+def draw_indoor(draw, indoor, trend=None):
+    trend = trend or {}
     draw.text((20, 332), 'Indoor', font=font(26, True), fill=BLACK)
     if indoor is None:
         draw.text((20, 372), 'Sensor error', font=font(40), fill=BLACK)
         return
-    main = []
-    if indoor['temp'] is not None:
-        main.append('{}°{}'.format(indoor['temp'], indoor['unit']))
-    if indoor['humidity'] is not None:
-        main.append('{}%'.format(indoor['humidity']))
-    draw.text((20, 366), '  '.join(main) or '—', font=font(50, True), fill=BLACK)
-    extra = []
-    if indoor['co2'] is not None:
-        extra.append('CO₂ {} ppm'.format(indoor['co2']))
     if indoor['pressure'] is not None:
-        extra.append(indoor['pressure'])
-    draw.text((20, 432), fit(draw, '   '.join(extra), font(26), 370), font=font(26), fill=BLACK)
+        # The barometer, with its 3 hour tendency, on the right of the heading
+        right = 390
+        arrow = draw_arrow(draw, right - 20, 336, 20, trend.get('pressure'))
+        right -= arrow + 6 if arrow else 0
+        draw.text((right, 332), indoor['pressure'], font=font(26), fill=BLACK, anchor='ra')
+    x = 20
+    if indoor['temp'] is not None:
+        temperature = '{}°{}'.format(indoor['temp'], indoor['unit'])
+        draw.text((x, 366), temperature, font=font(50, True), fill=BLACK)
+        x += draw.textlength(temperature, font=font(50, True))
+        arrow = draw_arrow(draw, int(x) + 6, 380, 26, trend.get('indoor'))
+        x += arrow + 6 if arrow else 0
+    if indoor['humidity'] is not None:
+        if x > 20:
+            x += draw.textlength('  ', font=font(50, True))
+        draw.text((x, 366), '{}%'.format(indoor['humidity']),
+                  font=font(50, True), fill=BLACK)
+    elif x == 20:
+        draw.text((x, 366), '—', font=font(50, True), fill=BLACK)
+    if indoor['co2'] is not None:
+        draw.text((20, 432), 'CO₂ {} ppm'.format(indoor['co2']), font=font(26), fill=BLACK)
 
 
 def draw_messages(draw, messages):
@@ -284,7 +404,41 @@ def draw_messages(draw, messages):
         y += 6
 
 
-def build_frame(cfg, state, weather, indoor, messages, time_now):
+def extra_blocks(kind, lines):
+    # (text, bold, right-aligned) for each paragraph of the extra shown in the message box
+    if kind == 'forecast':
+        return [(lines[0], True, False)] + [(line, False, False) for line in lines[1:]]
+    if kind == 'word':
+        return [('Word of the day', False, False), (lines[0], True, False), (lines[1], False, False)]
+    if kind == 'quote':
+        return [(lines[0], False, False), (lines[1], False, True)]
+    return [(line, False, False) for line in lines]
+
+
+def layout_extra(draw, blocks, width, height, sizes=(26, 24, 22, 20)):
+    # The largest font size at which every paragraph fits the box; returns (size, lines)
+    for size in sizes:
+        out = []
+        for text, bold, right in blocks:
+            out += [(line, bold, right) for line in wrap(draw, text, font(size, bold), width)]
+        if len(out) * (size + 6) <= height:
+            return size, out
+    return size, out[:height // (size + 6)]
+
+
+def draw_extra(draw, kind, lines):
+    x0, y, x1, bottom = MESSAGE_BOX
+    size, out = layout_extra(draw, extra_blocks(kind, lines), x1 - x0, bottom - y)
+    for text, bold, right in out:
+        if right:
+            draw.text((x1, y), text, font=font(size, bold), fill=BLACK, anchor='ra')
+        else:
+            draw.text((x0, y), text, font=font(size, bold), fill=BLACK)
+        y += size + 6
+
+
+def build_frame(cfg, state, weather, indoor, messages, time_now, trend=None):
+    trend = trend or {}
     image = Image.new('1', (SCREEN_WIDTH, SCREEN_HEIGHT), WHITE)
     draw = ImageDraw.Draw(image)
     draw_frame(draw)
@@ -292,17 +446,67 @@ def build_frame(cfg, state, weather, indoor, messages, time_now):
     if state['mode'] == 'hotspot':
         draw_setup_panel(draw, cfg)
     elif weather:
-        draw_weather(draw, cfg['place_name'] or cfg.get('city', ''), weather)
+        draw_weather(draw, cfg['place_name'] or cfg.get('city', ''), weather, trend.get('outdoor'))
     else:
         draw_place_only(draw, cfg['place_name'] or cfg.get('city', ''))
-    draw_indoor(draw, indoor)
-    draw_messages(draw, messages)
+    draw_indoor(draw, indoor, trend)
+    if messages:
+        draw_messages(draw, messages)
+    elif state['mode'] != 'hotspot':
+        # Nothing to report: the forecast, a word or quote of the day, or a personal message
+        try:
+            extra = extras.choose(weather, time_now)
+        except Exception:
+            logging.exception('Could not choose the message box extra')
+            extra = None
+        if extra:
+            draw_extra(draw, *extra)
+    return image
+
+
+NOTICES = {
+    'shutdown': ('Safe to unplug', ['The station is shutting down. Wait 20 seconds, then unplug '
+                                    'it.',
+                                    'Plug it back in to start it again.']),
+    'reset': ('Factory reset', ['Erasing the WiFi networks and settings.',
+                                'The station restarts, then shows how to join its WiFi setup '
+                                'hotspot.']),
+}
+
+
+def build_notice(kind):
+    # Full screen notice for shutting down or a factory reset; e-paper keeps it with no power
+    title, paragraphs = NOTICES[kind]
+    image = Image.new('1', (SCREEN_WIDTH, SCREEN_HEIGHT), WHITE)
+    draw = ImageDraw.Draw(image)
+    draw.text((40, 60), title, font=font(64, True), fill=BLACK)
+    y = 170
+    for paragraph in paragraphs:
+        for line in wrap(draw, paragraph, font(32), SCREEN_WIDTH - 80):
+            draw.text((40, y), line, font=font(32), fill=BLACK)
+            y += 42
+        y += 20
+    return image
+
+
+def show(image, screen_mode, cfg):
+    if cfg.get('rotate_180'):
+        image = image.rotate(180)
+        screen_mode += '-rotated'  # turning rotation on or off forces a full refresh
+    display.show(image, screen_mode, cfg)
     return image
 
 
 def render():
     cfg = settings.load()
     state = runtime_state.read()
+    if state['notice'] in NOTICES:
+        image = build_notice(state['notice'])
+        try:
+            show(image, 'notice-' + state['notice'], cfg)
+        except Exception:
+            logging.exception('Screen update failed')
+        return image
 
     # No point fetching while the radio is a hotspot or switching networks
     online = state['mode'] not in ('hotspot', 'connecting', 'offline')
@@ -310,6 +514,12 @@ def render():
     time.tzset()
     time_now = datetime.datetime.now()
     indoor = indoor_reading(state, cfg['units'])
+    try:
+        trend = current_trends(state, weather if state['mode'] != 'hotspot' else None,
+                               stale_since, indoor)
+    except Exception:
+        logging.exception('Could not work out the trends')
+        trend = {}
 
     messages = []
     if state['message']:
@@ -321,13 +531,10 @@ def render():
     if error and (not weather or cfg['latitude'] is None):
         messages.append(error)
 
-    image = build_frame(cfg, state, weather, indoor, messages, time_now)
+    image = build_frame(cfg, state, weather, indoor, messages, time_now, trend)
     screen_mode = 'hotspot' if state['mode'] == 'hotspot' else 'normal'
-    if cfg.get('rotate_180'):
-        image = image.rotate(180)
-        screen_mode += '-rotated'  # turning rotation on or off forces a full refresh
     try:
-        display.show(image, screen_mode, cfg)
+        image = show(image, screen_mode, cfg)
     except Exception:
         logging.exception('Screen update failed')
         error = error or 'Screen update failed. Check the display cable.'

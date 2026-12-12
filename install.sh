@@ -187,6 +187,11 @@ install_app() {
     done
     [ -f "$INSTALL_DIR/config.json" ] && chmod 600 "$INSTALL_DIR/config.json"
 
+    # Personal messages by date: the copy in this folder replaces the station's
+    if [ -f "$src/personal.json" ]; then
+        install -m 644 "$src/personal.json" "$INSTALL_DIR/personal.json"
+    fi
+
     # Create the settings now (hotspot name/password, secrets) so nothing else races to do it
     station_python "from epaper_station import settings; settings.load()"
 }

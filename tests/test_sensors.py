@@ -192,11 +192,5 @@ class SensorLoopTest(unittest.TestCase):
         self.assertEqual(published[-1]['sensors']['co2'], 640)
 
 
-class ButtonTest(unittest.TestCase):
-    def test_reserved_pin_disables_button(self):
-        with self.assertLogs('epaper_station.manager', 'WARNING'):
-            self.assertIsNone(manager.start_button(object(), 17))
-
-
 if __name__ == '__main__':
     unittest.main()

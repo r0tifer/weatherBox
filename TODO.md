@@ -184,24 +184,24 @@ the bench spike and the on-Pi checks below pass.
     boards together.
 - Wiring (physical pin numbers):
 
-  | Part      | Signal | Pi pin                      |
-  |-----------|--------|-----------------------------|
-  | Display   | VCC    | 1 (3.3V)                    |
-  | Display   | GND    | 20                          |
-  | Display   | DIN    | 19 (GPIO 10, SPI MOSI)      |
-  | Display   | CLK    | 23 (GPIO 11, SPI SCLK)      |
-  | Display   | CS     | 24 (GPIO 8, SPI CE0)        |
-  | Display   | DC     | 22 (GPIO 25)                |
-  | Display   | RST    | 11 (GPIO 17)                |
-  | Display   | BUSY   | 18 (GPIO 24)                |
-  | Display   | PWR    | 12 (GPIO 18), if the board has it |
-  | Sensors   | VIN    | 17 (3.3V)                   |
-  | Sensors   | GND    | 9                           |
-  | Sensors   | SDA    | 3 (GPIO 2)                  |
-  | Sensors   | SCL    | 5 (GPIO 3)                  |
-  | Button    |        | 13 (GPIO 27) and 14 (GND)   |
+  | Part    | Signal  | Wire   | Pi pin                    |
+  |---------|---------|--------|---------------------------|
+  | Display | VCC     | Red    | 1 (3.3V)                  |
+  | Display | GND     | Black  | 20                        |
+  | Display | DIN     | Blue   | 19 (GPIO 10, SPI MOSI)    |
+  | Display | CLK     | Yellow | 23 (GPIO 11, SPI SCLK)    |
+  | Display | CS      | Orange | 24 (GPIO 8, SPI CE0)      |
+  | Display | DC      | Green  | 22 (GPIO 25)              |
+  | Display | RST     | White  | 11 (GPIO 17)              |
+  | Display | BUSY    | Purple | 18 (GPIO 24)              |
+  | Display | PWR     | Brown  | 12 (GPIO 18)              |
+  | Sensors | VIN/VDD | Red    | 17 (3.3V)                 |
+  | Sensors | GND     | Green  | 9                         |
+  | Sensors | SDA     | White  | 3 (GPIO 2)                |
+  | Sensors | SCL     | Yellow | 5 (GPIO 3)                |
+  | Button  |         |        | 13 (GPIO 27) and 14 (GND) |
 
-  Check these against the labels on the HAT's driver board. The display's RST uses
+  Wire colors match the bench build (README has the full tables). The display's RST uses
   GPIO 17, so **the button moves to GPIO 27**.
 - The SCD41 board (ACEIRMC, 4-pin header: GND, VDD, SCL, SDA) has no regulator and its
   10k pull-ups go to VDD, so power it from **3.3V only**. At 5V it would pull the Pi's SDA/SCL
@@ -353,6 +353,11 @@ shutdown gesture is cheap and has to exist before Phase 5 and before the printed
 **Depends on:** Phase 2 (the button's new pin and the SCD41), Phase 3 (the gestures show
 catalog messages).
 
+**Status (Dec 11, 2026):** gestures, shutdown and factory reset are built (`buttons.py`,
+`station_actions.py`). The short press shows the address and network as well as refreshing;
+the count-up uses the message box; the reset confirmation window is 15 s because the screen
+takes a few seconds to show the prompt. CO₂ calibration (the 15 s hold) is not built yet.
+
 **Requirements**
 - One button on GPIO 27 (moved there in Phase 2). Gestures:
   - short press: refresh the screen
@@ -380,11 +385,11 @@ catalog messages).
   on the page as well as on the screen.
 
 **Steps**
-- [ ] Replace `start_button()` in `manager.py` with a gesture handler. Use gpiozero `when_held` with `hold_repeat=True` and track how long the button has been held, so the screen can count up through "Release now for: WiFi setup / Shut down / Calibrate CO₂ / Reset". The count-up uses partial refreshes, so it doesn't flash.
-- [ ] Add `render.py --message CODE`, which draws a full-screen notice for shutting down, "Safe to unplug" and reset confirmation.
-- [ ] Add `netctl.forget_all_networks()` and `settings.factory_reset()` (which keeps `hotspot_ssid`, `hotspot_psk` and `secret_key`).
-- [ ] Shutdown: draw the "Safe to unplug" screen, then call `netctl.shutdown()`.
-- [ ] Status page: add "Shut down" (already there) and "Factory reset" (behind a confirmation).
+- [x] Replace `start_button()` in `manager.py` with a gesture handler. Use gpiozero `when_held` with `hold_repeat=True` and track how long the button has been held, so the screen can count up through "Release now for: WiFi setup / Shut down / Calibrate CO₂ / Reset". The count-up uses partial refreshes, so it doesn't flash.
+- [x] Add `render.py --message CODE`, which draws a full-screen notice for shutting down, "Safe to unplug" and reset confirmation.
+- [x] Add `netctl.forget_all_networks()` and `settings.factory_reset()` (which keeps `hotspot_ssid`, `hotspot_psk` and `secret_key`).
+- [x] Shutdown: draw the "Safe to unplug" screen, then call `netctl.shutdown()`.
+- [x] Status page: add "Shut down" (already there) and "Factory reset" (behind a confirmation).
 - [ ] Add `epaper_station/co2_calibration.py`: the wait-for-press, countdown, steadiness check and
       call to `sensors.calibrate_co2(ppm)`, driven by the sensor thread's readings. It reports
       progress through `runtime_state` so the screen and the Status page show the same thing.
@@ -393,9 +398,9 @@ catalog messages).
       `CO2_CALIBRATING`, `CO2_CALIBRATED`, `CO2_AIR_NOT_STEADY` and `CO2_CALIBRATION_FAILED`.
 
 **Testing**
-- [ ] Unit: the gesture handler, with a fake clock and fake button, maps each hold length (5, 10, 15, 20 s) to the right action. Releasing early does nothing.
+- [x] Unit: the gesture handler, with a fake clock and fake button, maps each hold length (5, 10, 15, 20 s) to the right action. Releasing early does nothing.
 - [ ] Unit: CO₂ calibration with a fake sensor and clock. No second press means nothing happens; a press during the countdown cancels; unsteady readings don't calibrate; steady readings calibrate to `co2_outdoor_ppm`; a sensor failure shows `CO2_CALIBRATION_FAILED`.
-- [ ] Unit: factory reset clears the right keys and keeps the hotspot ones.
+- [x] Unit: factory reset clears the right keys and keeps the hotspot ones.
 - [ ] On Pi: each gesture works. After a shutdown the screen reads "Safe to unplug" with the power removed.
 - [ ] On Pi: calibrate with a window open; the reading ends near 420 ppm and is still plausible the next day.
 

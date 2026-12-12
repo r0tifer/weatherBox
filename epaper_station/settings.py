@@ -144,6 +144,20 @@ def save(**updates):
         return data
 
 
+# Kept by a factory reset: the hotspot name and password (printed on the card that comes with
+# the station), the session key, and settings that belong to the hardware and case
+FACTORY_RESET_KEEPS = ('hotspot_ssid', 'hotspot_psk', 'secret_key', 'button_gpio',
+                       'partial_refresh', 'full_refresh_minutes', 'rotate_180')
+
+
+def factory_reset():
+    # Forget the town, units, admin password and everything else the owner chose
+    with transaction():
+        data = _load_unlocked()
+        _write({key: data[key] for key in FACTORY_RESET_KEEPS})
+        return _load_unlocked()
+
+
 @contextlib.contextmanager
 def transaction():
     # All config read/modify/write operations share a lock across service and cron.

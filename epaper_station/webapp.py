@@ -24,7 +24,10 @@ PASSWORD_CHANGE_ENDPOINTS = ('change_password', 'logout', 'static')
 
 
 def create_app(monitor, render, net=netctl, settings_mod=settings, state_mod=runtime_state,
-               geo=geocode):
+               geo=geocode, actions=None):
+    if actions is None:
+        from .station_actions import StationActions
+        actions = StationActions(net, settings_mod, state_mod)
     app = Flask(__name__)
     app.secret_key = settings_mod.load()['secret_key']
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax')
@@ -307,14 +310,24 @@ def create_app(monitor, render, net=netctl, settings_mod=settings, state_mod=run
             monitor.force_hotspot()
             flash('Starting the hotspot. It stays on for 15 minutes after the last page visit.',
                   'ok')
-        elif name in ('reboot', 'shutdown'):
+        elif name == 'reboot':
             # Delay so this response reaches the browser first
-            threading.Timer(2, net.reboot if name == 'reboot' else net.shutdown).start()
-            return render_template('message.html', title='Restarting' if name == 'reboot'
-                                   else 'Shutting down',
-                                   text='The station is ' + ('restarting. Reload this page in '
-                                                             'about a minute.' if name == 'reboot'
-                                                             else 'shutting down.'))
+            threading.Timer(2, net.reboot).start()
+            return render_template('message.html', title='Restarting',
+                                   text='The station is restarting. Reload this page in about a '
+                                        'minute.')
+        elif name == 'shutdown':
+            threading.Timer(2, actions.shutdown).start()
+            return render_template('message.html', title='Shutting down',
+                                   text='The station is shutting down. Once the screen says "Safe '
+                                        'to unplug", wait 20 seconds, then unplug it.')
+        elif name == 'factory_reset':
+            threading.Timer(2, actions.factory_reset).start()
+            return render_template('message.html', title='Factory reset',
+                                   text='The station is forgetting its WiFi networks and settings, '
+                                        'then restarting. In about two minutes it starts its WiFi '
+                                        'setup hotspot, and the screen shows how to join it. Log '
+                                        'in with the hotspot password.')
         else:
             abort(400)
         return redirect(url_for('status'))

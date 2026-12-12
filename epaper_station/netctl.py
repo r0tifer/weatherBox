@@ -213,6 +213,12 @@ def delete_network(name):
     _nmcli('connection', 'delete', 'id', name)
 
 
+def forget_all_networks():
+    # Every saved WiFi network except the station's own hotspot; Ethernet profiles are kept
+    for network in saved_networks():
+        delete_network(network['name'])
+
+
 def set_priority(name, priority):
     _nmcli('connection', 'modify', 'id', name, 'connection.autoconnect-priority', str(int(priority)))
 
