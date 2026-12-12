@@ -77,7 +77,9 @@ class WebAppTest(TempStationTest):
         geo = mock.Mock()
         geo.search.return_value = [dict(label='Palmer, Alaska, US', lat=61.6, lon=-149.1, timezone='America/Anchorage')]
         self.geo = geo
-        app = webapp.create_app(self.monitor, lambda: self.renders.append(1), net=self.net, geo=geo)
+        self.actions = mock.Mock()
+        app = webapp.create_app(self.monitor, lambda: self.renders.append(1), net=self.net, geo=geo,
+                                actions=self.actions)
         app.config['TESTING'] = True
         self.client = app.test_client()
 
@@ -309,6 +311,17 @@ class WebAppTest(TempStationTest):
         with mock.patch.object(webapp.threading, 'Timer') as timer:
             self.post('/action', {'name': 'reboot'}, form_page='/status')
         timer.assert_called_once_with(2, self.net.reboot)
+
+    def test_shutdown_and_factory_reset_actions(self):
+        self.set_admin_password()
+        page = self.client.get('/status', environ_base=LAN_CLIENT).get_data(as_text=True)
+        self.assertIn('Factory reset', page)
+        for name, method in (('shutdown', self.actions.shutdown),
+                             ('factory_reset', self.actions.factory_reset)):
+            with mock.patch.object(webapp.threading, 'Timer') as timer:
+                response = self.post('/action', {'name': name}, form_page='/status')
+            timer.assert_called_once_with(2, method)
+            self.assertEqual(response.status_code, 200)
 
 
 if __name__ == '__main__':

@@ -108,6 +108,15 @@ class RenderTest(TempStationTest):
         self.assertEqual(mode, 'normal-rotated')
         self.assertEqual(rotated.tobytes(), upright.rotate(180).tobytes())
 
+    def test_notice_replaces_the_screen(self):
+        settings.save(rotate_180=True)
+        runtime_state.update(notice='shutdown')
+        w.main()
+        image, mode = self.shown[-1]
+        self.assertEqual(mode, 'notice-shutdown-rotated')
+        self.assertIn('Safe to unplug', self.drawn())
+        self.assertEqual(self.urls, [])
+
     def test_clock_format_follows_units(self):
         moment = datetime.datetime(2026, 12, 24, 7, 5)
         self.assertEqual(w.clock_text(moment, 'imperial'), '7:05 AM')

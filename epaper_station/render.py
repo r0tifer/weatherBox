@@ -460,9 +460,49 @@ def build_frame(cfg, state, weather, indoor, messages, time_now, trend=None):
     return image
 
 
+NOTICES = {
+    'shutdown': ('Safe to unplug', ['The station is shutting down. Wait 20 seconds, then unplug '
+                                    'it.',
+                                    'Plug it back in to start it again.']),
+    'reset': ('Factory reset', ['Erasing the WiFi networks and settings.',
+                                'The station restarts, then shows how to join its WiFi setup '
+                                'hotspot.']),
+}
+
+
+def build_notice(kind):
+    # Full screen notice for shutting down or a factory reset; e-paper keeps it with no power
+    title, paragraphs = NOTICES[kind]
+    image = Image.new('1', (SCREEN_WIDTH, SCREEN_HEIGHT), WHITE)
+    draw = ImageDraw.Draw(image)
+    draw.text((40, 60), title, font=font(64, True), fill=BLACK)
+    y = 170
+    for paragraph in paragraphs:
+        for line in wrap(draw, paragraph, font(32), SCREEN_WIDTH - 80):
+            draw.text((40, y), line, font=font(32), fill=BLACK)
+            y += 42
+        y += 20
+    return image
+
+
+def show(image, screen_mode, cfg):
+    if cfg.get('rotate_180'):
+        image = image.rotate(180)
+        screen_mode += '-rotated'  # turning rotation on or off forces a full refresh
+    display.show(image, screen_mode, cfg)
+    return image
+
+
 def render():
     cfg = settings.load()
     state = runtime_state.read()
+    if state['notice'] in NOTICES:
+        image = build_notice(state['notice'])
+        try:
+            show(image, 'notice-' + state['notice'], cfg)
+        except Exception:
+            logging.exception('Screen update failed')
+        return image
 
     # No point fetching while the radio is a hotspot or switching networks
     online = state['mode'] not in ('hotspot', 'connecting', 'offline')
@@ -489,11 +529,8 @@ def render():
 
     image = build_frame(cfg, state, weather, indoor, messages, time_now, trend)
     screen_mode = 'hotspot' if state['mode'] == 'hotspot' else 'normal'
-    if cfg.get('rotate_180'):
-        image = image.rotate(180)
-        screen_mode += '-rotated'  # turning rotation on or off forces a full refresh
     try:
-        display.show(image, screen_mode, cfg)
+        image = show(image, screen_mode, cfg)
     except Exception:
         logging.exception('Screen update failed')
         error = error or 'Screen update failed. Check the display cable.'

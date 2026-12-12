@@ -353,6 +353,11 @@ shutdown gesture is cheap and has to exist before Phase 5 and before the printed
 **Depends on:** Phase 2 (the button's new pin and the SCD41), Phase 3 (the gestures show
 catalog messages).
 
+**Status (Dec 11, 2026):** gestures, shutdown and factory reset are built (`buttons.py`,
+`station_actions.py`). The short press shows the address and network as well as refreshing;
+the count-up uses the message box; the reset confirmation window is 15 s because the screen
+takes a few seconds to show the prompt. CO₂ calibration (the 15 s hold) is not built yet.
+
 **Requirements**
 - One button on GPIO 27 (moved there in Phase 2). Gestures:
   - short press: refresh the screen
@@ -380,11 +385,11 @@ catalog messages).
   on the page as well as on the screen.
 
 **Steps**
-- [ ] Replace `start_button()` in `manager.py` with a gesture handler. Use gpiozero `when_held` with `hold_repeat=True` and track how long the button has been held, so the screen can count up through "Release now for: WiFi setup / Shut down / Calibrate CO₂ / Reset". The count-up uses partial refreshes, so it doesn't flash.
-- [ ] Add `render.py --message CODE`, which draws a full-screen notice for shutting down, "Safe to unplug" and reset confirmation.
-- [ ] Add `netctl.forget_all_networks()` and `settings.factory_reset()` (which keeps `hotspot_ssid`, `hotspot_psk` and `secret_key`).
-- [ ] Shutdown: draw the "Safe to unplug" screen, then call `netctl.shutdown()`.
-- [ ] Status page: add "Shut down" (already there) and "Factory reset" (behind a confirmation).
+- [x] Replace `start_button()` in `manager.py` with a gesture handler. Use gpiozero `when_held` with `hold_repeat=True` and track how long the button has been held, so the screen can count up through "Release now for: WiFi setup / Shut down / Calibrate CO₂ / Reset". The count-up uses partial refreshes, so it doesn't flash.
+- [x] Add `render.py --message CODE`, which draws a full-screen notice for shutting down, "Safe to unplug" and reset confirmation.
+- [x] Add `netctl.forget_all_networks()` and `settings.factory_reset()` (which keeps `hotspot_ssid`, `hotspot_psk` and `secret_key`).
+- [x] Shutdown: draw the "Safe to unplug" screen, then call `netctl.shutdown()`.
+- [x] Status page: add "Shut down" (already there) and "Factory reset" (behind a confirmation).
 - [ ] Add `epaper_station/co2_calibration.py`: the wait-for-press, countdown, steadiness check and
       call to `sensors.calibrate_co2(ppm)`, driven by the sensor thread's readings. It reports
       progress through `runtime_state` so the screen and the Status page show the same thing.
@@ -393,9 +398,9 @@ catalog messages).
       `CO2_CALIBRATING`, `CO2_CALIBRATED`, `CO2_AIR_NOT_STEADY` and `CO2_CALIBRATION_FAILED`.
 
 **Testing**
-- [ ] Unit: the gesture handler, with a fake clock and fake button, maps each hold length (5, 10, 15, 20 s) to the right action. Releasing early does nothing.
+- [x] Unit: the gesture handler, with a fake clock and fake button, maps each hold length (5, 10, 15, 20 s) to the right action. Releasing early does nothing.
 - [ ] Unit: CO₂ calibration with a fake sensor and clock. No second press means nothing happens; a press during the countdown cancels; unsteady readings don't calibrate; steady readings calibrate to `co2_outdoor_ppm`; a sensor failure shows `CO2_CALIBRATION_FAILED`.
-- [ ] Unit: factory reset clears the right keys and keeps the hotspot ones.
+- [x] Unit: factory reset clears the right keys and keeps the hotspot ones.
 - [ ] On Pi: each gesture works. After a shutdown the screen reads "Safe to unplug" with the power removed.
 - [ ] On Pi: calibrate with a window open; the reading ends near 420 ppm and is still plausible the next day.
 
