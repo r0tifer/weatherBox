@@ -1,3 +1,2 @@
-#*/30 * * * *	root   /opt/epaper_clock/weather_fetcher.py
-#*/1 * * * *	root   /opt/epaper_clock/home_air_sensor.py
-*/1 * * * *	root   cd /opt/epaper_clock && /usr/bin/python3 -m epaper_station.render
+# Redraw the screen every minute. Output goes to the system log: journalctl -t epaper-render
+*/1 * * * *	root   cd /opt/epaper_clock && /usr/bin/python3 -m epaper_station.render 2>&1 | /usr/bin/systemd-cat -t epaper-render

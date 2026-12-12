@@ -64,7 +64,7 @@ class ConfigureBootTest(unittest.TestCase):
         self.assertTrue(config.startswith(CONFIG))  # nothing existing is touched
         # New lines go under [all], not inside the [pi4] section that ended the file
         self.assertTrue(config.endswith('\n[all]\n# Added by the epaper_clock installer\n'
-                                        'dtparam=spi=on\ndtparam=i2c_arm=on\n'))
+                                        'dtparam=spi=on\ndtparam=i2c_arm=on\ndtparam=watchdog=on\n'))
         self.assertNotIn('enable_uart', config)
         self.assertEqual(self.backups(), [b for b in self.backups() if b.startswith('config.txt')])
         self.assertEqual(len(self.backups()), 1)
@@ -85,7 +85,8 @@ class ConfigureBootTest(unittest.TestCase):
         out, _ = self.configure()
         self.assertIn('CHANGED=1', out)
         self.assertEqual(self.read('config.txt'),
-                         'dtparam=spi=on\ndtparam=i2c_arm=on\nenable_uart=1\ndtoverlay=disable-bt\n')
+                         'dtparam=spi=on\ndtparam=i2c_arm=on\nenable_uart=1\ndtoverlay=disable-bt\n'
+                         '\n[all]\n# Added by the epaper_clock installer\ndtparam=watchdog=on\n')
 
     def test_main_does_not_run_when_sourced(self):
         result = subprocess.run(['bash', '-c', 'source "$1"; echo sourced', 'test', INSTALL_SH],
@@ -267,6 +268,21 @@ class InstallAppTest(unittest.TestCase):
             service = in_file.read()
         self.assertIn('WorkingDirectory=/opt/epaper_clock\n', service)
         self.assertIn('ExecStart=/usr/bin/python3 -m epaper_station.updater run\n', service)
+
+    def test_robustness_files(self):
+        def read(name):
+            with open(os.path.join(PROJECT_DIR, 'deploy', name)) as in_file:
+                return in_file.read()
+        self.assertIn('| /usr/bin/systemd-cat -t epaper-render', read('epaper_clock.cron'))
+        journal = read('journald-epaper.conf')
+        self.assertIn('[Journal]\n', journal)
+        self.assertIn('SystemMaxUse=32M\n', journal)
+        self.assertIn('wifi.powersave = 2\n', read('wifi-powersave.conf'))
+        self.assertIn('RuntimeWatchdogSec=15\n', read('watchdog.conf'))
+        with open(INSTALL_SH) as in_file:
+            installer = in_file.read()
+        for name in ('journald-epaper.conf', 'wifi-powersave.conf', 'watchdog.conf'):
+            self.assertIn('$src/deploy/' + name, installer)
 
 
 if __name__ == '__main__':

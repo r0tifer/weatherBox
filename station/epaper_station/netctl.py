@@ -187,6 +187,8 @@ def _write_keyfile(path, sections):
     with os.fdopen(fd, 'w') as out_file:
         os.fchmod(out_file.fileno(), 0o600)  # NetworkManager ignores keyfiles readable by others
         out_file.write('\n'.join(lines))
+        out_file.flush()
+        os.fsync(out_file.fileno())  # a power cut must not leave an empty network file
     _nmcli('connection', 'load', path)
 
 

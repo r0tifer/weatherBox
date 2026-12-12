@@ -56,6 +56,14 @@ def _wlan_suffix():
         return secrets.token_hex(2).upper()
 
 
+def _fsync_dir(directory):
+    fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def _write(data):
     # Write to a temp file in the same directory, then rename, so readers never see half a file
     directory = os.path.dirname(CONFIG_FILE)
@@ -64,7 +72,10 @@ def _write(data):
         os.fchmod(fd, 0o600)
         with os.fdopen(fd, 'w') as out_file:
             json.dump(data, out_file, indent=2, sort_keys=True)
+            out_file.flush()
+            os.fsync(out_file.fileno())
         os.replace(tmp_path, CONFIG_FILE)
+        _fsync_dir(directory)  # so a power cut can't undo the rename
     except BaseException:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
