@@ -108,6 +108,15 @@ class RenderTest(TempStationTest):
         self.assertEqual(mode, 'normal-rotated')
         self.assertEqual(rotated.tobytes(), upright.rotate(180).tobytes())
 
+    def test_notice_replaces_the_screen(self):
+        settings.save(rotate_180=True)
+        runtime_state.update(notice='shutdown')
+        w.main()
+        image, mode = self.shown[-1]
+        self.assertEqual(mode, 'notice-shutdown-rotated')
+        self.assertIn('Safe to unplug', self.drawn())
+        self.assertEqual(self.urls, [])
+
     def test_clock_format_follows_units(self):
         moment = datetime.datetime(2026, 12, 24, 7, 5)
         self.assertEqual(w.clock_text(moment, 'imperial'), '7:05 AM')
@@ -124,7 +133,11 @@ class RenderTest(TempStationTest):
         self.assertIn('1. Join WiFi: ' + cfg['hotspot_ssid'], text)
         self.assertIn('2. Password: ' + cfg['hotspot_psk'], text)
         self.assertIn('3. Open http://10.42.0.1', text)
+        self.assertIn('4. Log in with the same password', text)
         self.assertIn('No network found', text)
+        settings.save(admin_password_hash='hash')
+        w.main()
+        self.assertIn('4. Log in with your admin password', self.drawn())
         self.assertIn('70°F', text)
 
     def test_weather_is_fetched_at_most_every_ten_minutes(self):

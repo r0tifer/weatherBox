@@ -21,8 +21,8 @@
   {% if state.last_error %}<dt>Last error</dt><dd class="error-text">{{ state.last_error }}</dd>{% endif %}
 </dl>
 <div class="row">
-  {% for name, label, style in [('refresh', 'Refresh display', 'secondary'), ('check_update', 'Check for updates', 'secondary'), ('force_hotspot', 'Start hotspot', 'secondary'), ('reboot', 'Reboot', 'danger'), ('shutdown', 'Shut down', 'danger')] %}
-  <form method="post" action="{{ url_for('action') }}" {% if style == 'danger' %}data-confirm="{{ label }} the station?" onsubmit="return confirm(this.dataset.confirm)"{% endif %}>
+  {% for name, label, style in [('refresh', 'Refresh display', 'secondary'), ('check_update', 'Check for updates', 'secondary'), ('force_hotspot', 'Start hotspot', 'secondary'), ('reboot', 'Reboot', 'danger'), ('shutdown', 'Shut down', 'danger'), ('factory_reset', 'Factory reset', 'danger')] %}
+  <form method="post" action="{{ url_for('action') }}" {% if style == 'danger' %}data-confirm="{{ 'Erase the saved WiFi networks, the admin password and all settings, then restart? The hotspot name and password stay the same.' if name == 'factory_reset' else label + ' the station?' }}" onsubmit="return confirm(this.dataset.confirm)"{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="name" value="{{ name }}">
     <button class="{{ style }}">{{ label }}</button>
