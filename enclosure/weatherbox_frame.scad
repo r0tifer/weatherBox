@@ -75,10 +75,17 @@ board_t = 1.6;
 btn_body = 6.1;
 btn_act_d = 4.0;                     // hole for the actuator
 
-// Heat-set inserts (hole sizes for common Ruthex/CNC Kitchen inserts)
-m3_ins_d = 4.0;   m3_ins_h = 6.0;
-m25_ins_d = 3.6;  m25_ins_h = 4.5;
+// Screw holes in the box. self_tap = true: the machine screws cut their own
+// threads straight into the plastic (no inserts). false: holes for heat-set
+// inserts (sizes for common Ruthex/CNC Kitchen inserts).
+self_tap = true;
+m3_ins_d  = self_tap ? 2.6 : 4.0;  m3_ins_h  = self_tap ? 7.0 : 6.0;
+m25_ins_d = self_tap ? 2.1 : 3.6;  m25_ins_h = self_tap ? 5.0 : 4.5;
 m3_clear = 3.4;
+// The frame's 8 back holes stay 4.0 mm either way: an M3 insert, or a #10 sheet-metal
+// screw tapped straight in. With self_tap the plate's holes are opened up for the #10.
+frame_hole_d = 4.0;  frame_hole_h = 6.0;
+frame_clear = self_tap ? 5.2 : m3_clear;
 m3_csk_d = 6.4;                      // M3 flat-head countersink
 
 // ---------------- Look ----------------
@@ -207,7 +214,7 @@ module frame() {
             rotate(-90) frame_side(outer_h, outer_w / 2);
         }
         for (p = frame_screws())
-            translate([p[0], p[1], -eps]) cylinder(d = m3_ins_d, h = m3_ins_h + 0.5);
+            translate([p[0], p[1], -eps]) cylinder(d = frame_hole_d, h = frame_hole_h + 0.5);
     }
 }
 
@@ -285,7 +292,7 @@ module mat() {
 module standoff(d_ins, h, od = 6.5) {
     difference() {
         cylinder(d = od, h = h);
-        translate([0, 0, h - (d_ins == m3_ins_d ? m3_ins_h : m25_ins_h)]) cylinder(d = d_ins, h = 20);
+        translate([0, 0, max(h - (d_ins == m3_ins_d ? m3_ins_h : m25_ins_h), 0.6)]) cylinder(d = d_ins, h = 40);
     }
 }
 
@@ -306,6 +313,25 @@ module card_guides(cx, bw) {
 module vent_row(n, pitch, len, w = 2.2) {
     for (i = [0 : n - 1]) translate([(i - (n - 1) / 2) * pitch, 0])
         square([w, len], center = true);
+}
+
+// Where each board goes, inlaid in a second colour on the box floor. Positions are in
+// front-view coordinates; each label is pre-mirrored because the carrier is exported
+// mirrored (it is turned over in use), so the text reads right as you look into the box.
+label_depth = 0.4;
+carrier_labels = [
+    // [x, y, text, size]
+    [pi_x0 + pi_wd / 2, pi_y0 + pi_l / 2 + 4, "RASPBERRY PI", 4.5],
+    [pi_x0 + pi_wd / 2, pi_y0 + pi_l / 2 - 5, "POWER TO NOTCH", 3],
+    [hat_x0 + hat_l / 2, hat_y0 + hat_wd / 2, "E-PAPER DRIVER", 4],
+    [brk_x0 + brk_l / 2, brk_y0 + brk_wd / 2, "SCREEN", 3.5],
+    [scd_cx, (board_y + div_y) / 2 + 1, "SCD41", 4],
+    [bmp_cx, (board_y + div_y) / 2 + 1, "BMP280", 4],
+];
+module carrier_labels_2d() {
+    for (l = carrier_labels) translate([l[0], l[1]]) mirror([1, 0, 0])
+        text(l[2], size = l[3], halign = "center", valign = "center",
+             font = "Liberation Sans:style=Bold");
 }
 
 module carrier() {
@@ -349,8 +375,15 @@ module carrier() {
         // ribbon slot through the plate (just above the panel's top edge)
         translate([0, pnl_top + 0.5 + 3, -1]) linear_extrude(plate_t + 2)
             rrect(fpc_w + 8, 6, 1);
+        // self-tapping: run the board screw holes down into the plate so a
+        // 6 mm screw never bottoms out
+        if (self_tap) for (q = concat([for (p = pi_holes) pi_pt(p)], [for (p = hat_holes) hat_pt(p)],
+                                     [for (p = brk_holes) brk_pt(p)]))
+            translate([q[0], q[1], 1]) cylinder(d = m25_ins_d, h = 20);
+        // board labels (filled by carrier_labels.stl)
+        translate([0, 0, plate_t - label_depth]) linear_extrude(label_depth + 1) carrier_labels_2d();
         // frame screw holes
-        for (p = frame_screws()) translate([p[0], p[1], -1]) cylinder(d = m3_clear, h = plate_t + 2);
+        for (p = frame_screws()) translate([p[0], p[1], -1]) cylinder(d = frame_clear, h = plate_t + 2);
         // button: body pocket from inside, actuator hole through the wall
         translate([bx - 7 - 1, btn_y - btn_body / 2 - 0.15, zc - btn_body / 2 - 0.15])
             cube([7 + 1, btn_body + 0.3, btn_body + 0.3]);
@@ -446,17 +479,22 @@ module pixel_cloud(px = 1.4, dpx = 1.0) {
 // The Pi's lid vents sit at the viewer's right, so the side-by-side layout
 // is shifted left to stay clear of them.
 module back_label(what = "all") {
+    // raised into the open area between the keyholes and the vents
+    translate([-8, 26]) back_label_body(what);
+}
+
+module back_label_body(what) {
     tx = emblem_side && emblem != "none" ? 8 : 0;     // text block centre
     if (what != "emblem") translate([tx, 0]) {
         text(title_text, size = 7, halign = "center", valign = "center",
              font = "Liberation Sans:style=Bold");
-        translate([0, -13]) text(maker_text, size = 5, halign = "center", valign = "center",
-             font = "Liberation Serif:style=Italic");
-        translate([0, -22]) text(year_text, size = 5, halign = "center", valign = "center",
-             font = "Liberation Serif:style=Italic");
+        translate([0, -14]) text(maker_text, size = 7, halign = "center", valign = "center",
+             font = "Liberation Serif:style=Bold Italic");
+        translate([0, -26]) text(year_text, size = 7, halign = "center", valign = "center",
+             font = "Liberation Serif:style=Bold Italic");
     }
-    // side: centred on the text block (y -24.5 .. +4); top: above it
-    epos = emblem_side ? (emblem == "snowflake" ? [-38, -10] : [-38, -11.5]) : [0, 23];
+    // side: centred on the text block (y -30 .. +4); top: above it
+    epos = emblem_side ? (emblem == "snowflake" ? [-42, -12] : [-42, -14]) : [0, 23];
     if (what != "text") translate(epos) {
         if (emblem == "snowflake") circuit_snowflake();
         if (emblem == "pixel_cloud") pixel_cloud();
@@ -539,7 +577,11 @@ if (part == "frame") frame();
 else if (part == "onepiece_frame") onepiece_frame();
 else if (part == "onepiece_mat") onepiece_mat();
 else if (part == "mat") mirror([0, 0, 1]) translate([0, 0, -mat_t]) mat();  // front down
-else if (part == "carrier") carrier();
+// The carrier prints plate-down and is turned over (a rotation, not a mirror)
+// to fit behind the frame, so it is exported mirrored to land the right way round.
+else if (part == "carrier") mirror([1, 0, 0]) carrier();
+else if (part == "carrier_labels") mirror([1, 0, 0]) translate([0, 0, plate_t - label_depth])
+    linear_extrude(label_depth) carrier_labels_2d();
 else if (part == "lid") lid();
 // Colour inserts that fill the lid's engraving exactly. Load them together with
 // lid.stl as one object (parts) and give each its own filament.

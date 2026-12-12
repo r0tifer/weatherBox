@@ -15,6 +15,8 @@ SETS = {
     "lid": ("lid_color.3mf", "weatherbox_lid_color",
             [("lid", "weatherbox_lid"), ("lid_text", "engraving_text"),
              ("lid_emblem", "engraving_cloud")]),
+    "carrier": ("carrier_color.3mf", "weatherbox_carrier_color",
+                [("carrier", "carrier_black"), ("carrier_labels", "labels_white")]),
     "frame": ("frame_mat_onepiece.3mf", "weatherbox_frame_and_mat",
               [("onepiece_frame", "frame_wood"), ("onepiece_mat", "mat_white")]),
 }
