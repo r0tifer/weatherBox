@@ -26,6 +26,7 @@ class NetworkMonitor(object):
     CONNECT_TIMEOUT = 45
     FORCED_HOTSPOT_IDLE = 900
     MESSAGE_TTL = 600
+    CONNECTED_TTL = 300   # "Connected to" only needs to be read once; then the box is free again
 
     def __init__(self, net, load_settings, publish, render, clock=time.monotonic,
                  wall_clock=time.time):
@@ -159,7 +160,8 @@ class NetworkMonitor(object):
         if self.net.activate(ssid, self.CONNECT_TIMEOUT):
             self.forced = False
             # Set the message before the mode change so the render triggered by it shows the result
-            self._set_message('Connected to {} {}'.format(ssid, self.net.current_ip()))
+            self._set_message('Connected to {} {}'.format(ssid, self.net.current_ip()),
+                              self.CONNECTED_TTL)
             self._record_connect(ssid, True)
             self._go_online()
         else:
