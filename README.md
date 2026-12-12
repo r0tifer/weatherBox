@@ -150,14 +150,31 @@ setting of 17 is moved to 27 automatically.
 
 ## Install
 
-Copy this folder to the Pi and run:
+On the Pi (Raspberry Pi OS Bookworm or newer, connected to the internet), run:
 
 ```sh
-sudo ./install.sh            # add --reboot to reboot automatically when needed,
-                             # --tailscale for remote help (see below)
+curl -fsSL https://github.com/r0tifer/weatherBox/releases/latest/download/get.sh | sudo bash
 ```
 
-The script does everything needed on a fresh Raspberry Pi OS install, and is safe to run
+That downloads only the station software from the latest release (about 70 KB) rather than
+this whole repository, checks it against the release's checksum, and runs its `install.sh`.
+Options go after `bash -s --`:
+
+```sh
+curl -fsSL https://github.com/r0tifer/weatherBox/releases/latest/download/get.sh | sudo bash -s -- --reboot      # reboot by itself when needed
+curl -fsSL https://github.com/r0tifer/weatherBox/releases/latest/download/get.sh | sudo bash -s -- --tailscale   # also set up remote help (see below)
+curl -fsSL https://github.com/r0tifer/weatherBox/releases/latest/download/get.sh | sudo bash -s -- --version v1.2.0   # a specific release
+```
+
+If a `personal.json` (see [The screen](#the-screen)) is in the folder you run the command
+from, it is installed too. Nothing needs to stay on the Pi afterwards: the station lives in
+`/opt/epaper_clock`. A station that was installed from a `git clone` can delete that clone.
+
+The one-line install needs a published release and a public repository (see
+[Automatic updates](#automatic-updates)). To install an unreleased branch on a test station,
+clone the repository and run `sudo station/install.sh` instead.
+
+`install.sh` does everything needed on a fresh Raspberry Pi OS install, and is safe to run
 again to update the station. It:
 
 - installs the packages (Flask, gpiozero, Pillow, spidev, smbus2, DejaVu fonts,
@@ -243,12 +260,12 @@ When there is nothing to report, the box takes turns every 5 minutes between:
 - the forecast: today's high, low and chance of rain or snow, and the next sunrise or sunset
   (from 6 PM it shows tomorrow's forecast)
 - a word of the day or a quote of the day, on alternate days, from
-  `epaper_station/data/daily.json`. Add or change entries there; keep quotes under about 90
+  `station/epaper_station/data/daily.json`. Add or change entries there; keep quotes under about 90
   characters so they fit.
 - a personal message instead of the word or quote, on dates listed in `personal.json`. Copy
-  `personal.example.json` to `personal.json`, write messages by date (`"12-25": "Merry
-  Christmas!"`), and run `install.sh` to copy it to the station (or edit
-  `/opt/epaper_clock/personal.json` directly).
+  `station/personal.example.json` to `personal.json`, write messages by date (`"12-25":
+  "Merry Christmas!"`), and run the install command from the folder that holds it to copy it
+  to the station (or edit `/opt/epaper_clock/personal.json` directly). Updates never touch it.
 
 The screen is redrawn every minute, but only the part that changed is refreshed, so the clock
 ticks without the panel flashing. A full refresh (the panel flashes black and white for about
@@ -277,7 +294,7 @@ hotspot password works again on the next login.
 ## Upgrading an existing station
 
 Stations update themselves (see [Automatic updates](#automatic-updates)). To update by
-hand, run `install.sh` again. Existing passwords, units and other settings are retained (a button on
+hand, run the [install command](#install) again. Existing passwords, units and other settings are retained (a button on
 GPIO 17 moves to GPIO 27, see [Button](#button)). The old
 city and ZIP (including an existing `geo_ip.json`) are resolved when the station next has
 internet.
@@ -296,11 +313,16 @@ fresh install. Daily forecasts are fetched for later features but are not displa
 Every station updates itself from this repository's GitHub releases, so a station you've
 given away needs nothing from its owner.
 
-**To ship an update to every station:** on GitHub, open **Releases → Draft a new release**,
-create a tag such as `v1.2.0` (higher than the last one), and press **Publish release**. The
-*Release archive* workflow runs the tests and attaches `weatherbox-1.2.0.tar.gz` and its
-`.sha256` file to the release (a minute or two; if the tests fail, nothing is attached and no
-station updates). Each station picks it up the next night between 3 and 5 AM.
+**To ship an update to every station:** on GitHub, open **Actions → Release → Run workflow**,
+leave **patch** selected (or pick minor/major, or type an exact version such as `1.2.0`), and
+press **Run workflow**. It runs the tests, tags the commit, creates the release and attaches
+`weatherbox-<version>.tar.gz`, its `.sha256` file and `get.sh` (the one-line installer). The
+archive holds only what is in `station/`. If the tests fail, nothing is released and no
+station updates. Each station picks it up the next night between 3 and 5 AM.
+
+The workflow only runs when you press that button (or publish a release by hand under
+**Releases → Draft a new release**, which gets the same files attached). Pushes, pull
+requests, merges and branch changes never make a release.
 
 On each station, `epaper-update.timer` runs `python3 -m epaper_station.updater run`, which:
 
@@ -329,9 +351,9 @@ read-only fine-grained token (Contents: read, this repository only) in
 `/etc/epaper_clock/github-token` (`sudo install -m 600 /dev/stdin /etc/epaper_clock/github-token`,
 paste it, then Ctrl+D).
 
-To try a release on one station first, publish it as a **pre-release**: the workflow still
-attaches the archive, but stations ignore it. Download the archive onto your test station,
-unpack it and run its `sudo ./install.sh`. When it works, edit the release and untick
+To try a release on one station first, tick **Test release** when you run the workflow. That
+publishes a pre-release: stations ignore it. Install it on your test station with
+`... | sudo bash -s -- --version v1.2.0`. When it works, edit the release and untick
 **Set as a pre-release**; every station then takes it the next night.
 
 | Command (in `/opt/epaper_clock`) | What it does |
@@ -352,9 +374,10 @@ wherever it is, without changing the owner's router. Ask the owner first: it giv
 into a computer on their home network.
 
 1. Make a free Tailscale account and install Tailscale on your computer.
-2. Install the station with `sudo ./install.sh --tailscale`. It prints a login link; open it
-   and approve the station. To skip the link, make an auth key in the Tailscale admin console
-   (Settings → Keys) and run `sudo TS_AUTHKEY=tskey-... ./install.sh --tailscale`.
+2. Install the station with `... | sudo bash -s -- --tailscale` (see [Install](#install)). It
+   prints a login link; open it and approve the station. To skip the link, make an auth key in
+   the Tailscale admin console (Settings → Keys) and run
+   `... | sudo TS_AUTHKEY=tskey-... bash -s -- --tailscale`.
 3. In the admin console, open the station's **⋯** menu and choose **Disable key expiry**.
    Otherwise it drops off your network after 180 days and needs a login on site.
 4. Give each station its own name before installing (`sudo hostnamectl set-hostname
@@ -401,50 +424,60 @@ e-paper panel stayed busy" and the next update is a full refresh.
 ## Project layout
 
 ```text
-install.sh                 deployment script (see Install)
-config.example.json        settings format; the real config.json is created on install
-epaper_station/            the Python package, run as python3 -m epaper_station.<module>
-  render.py                draws the screen as an 800x480 image (cron, every minute)
-  display.py               chooses a partial, full or no refresh and drives the panel
-  epd7in5_v2.py            Waveshare 7.5" V2 driver (SPI)
-  icons.py                 weather icons drawn with Pillow
-  sensors.py               BMP280 and SCD41 drivers (I2C)
-  manager.py               service entry point: network monitor, sensors, button and web app
-  buttons.py               button gestures (short press, 5/10/20 s holds)
-  station_actions.py       shutdown, factory reset and the address shown by the button
-  network_monitor.py       decides when to run the WiFi hotspot
-  netctl.py                NetworkManager (nmcli) and system commands
-  webapp.py                management web app; templates/ and static/ hold its pages
-  settings.py              config.json handling
-  runtime_state.py         state shared between the service and render.py
-  weather.py               Open-Meteo current weather and daily forecasts
-  trends.py                readings history and rising / steady / falling trends
-  geocode.py               town search and legacy location resolution
-  updater.py               nightly updates from GitHub releases, with rollback
-deploy/                    systemd units (service, update timer), cron job and captive-portal DNS setting
+station/                   everything that goes on the Pi (and nothing else)
+  get.sh                   one-line installer: downloads a release and runs install.sh
+  install.sh               installs or updates the station (see Install)
+  config.example.json      settings format; the real config.json is created on install
+  personal.example.json    dated personal messages for the message box
+  epaper_station/          the Python package, run as python3 -m epaper_station.<module>
+    render.py              draws the screen as an 800x480 image (cron, every minute)
+    display.py             chooses a partial, full or no refresh and drives the panel
+    epd7in5_v2.py          Waveshare 7.5" V2 driver (SPI)
+    icons.py               weather icons drawn with Pillow
+    sensors.py             BMP280 and SCD41 drivers (I2C)
+    extras.py              forecast, word/quote of the day and personal messages
+    manager.py             service entry point: network monitor, sensors, button and web app
+    buttons.py             button gestures (short press, 5/10/20 s holds)
+    station_actions.py     shutdown, factory reset and the address shown by the button
+    network_monitor.py     decides when to run the WiFi hotspot
+    netctl.py              NetworkManager (nmcli) and system commands
+    webapp.py              management web app; templates/ and static/ hold its pages
+    settings.py            config.json handling
+    runtime_state.py       state shared between the service and render.py
+    weather.py             Open-Meteo current weather and daily forecasts
+    trends.py              readings history and rising / steady / falling trends
+    geocode.py             town search and legacy location resolution
+    updater.py             nightly updates from GitHub releases, with rollback
+    data/daily.json        words and quotes of the day
+  deploy/                  systemd units (service, update timer), cron job and captive-portal DNS
+  tests/                   unit tests; fakes stand in for the display and sensors
+  requirements-dev.txt     packages the tests need on a development machine
+enclosure/                 picture-frame wall case: OpenSCAD source, STL/3MF files, renders
+docs/roadmap.md            the plan: phases, checklists and ideas for later
 tools/update-all.sh        run on your computer: update every station now over Tailscale
-.github/workflows/         tests on every push; release archive on every published release
-tests/                     unit tests; fakes stand in for the display and sensors
+tools/build-release.sh     builds a release's files into dist/ (the Release workflow runs it)
+.github/workflows/         tests on pushes to main and on PRs; Release runs only when you start it
 ```
 
 ## Development
 
-Run the tests from this folder on any machine with Python 3 (no Pi hardware needed):
+Run the tests on any machine with Python 3 (no Pi hardware needed):
 
 ```sh
+cd station
 python3 -m pip install -r requirements-dev.txt   # Flask and Pillow
 python3 -m unittest discover -s tests -t .
 ```
 
 ## Hardware acceptance (pending)
 
-Phase 0 and Phase 2 in [TODO.md](TODO.md) list the full checks. In short, on the Pi:
+Phase 0 and Phase 2 in [docs/roadmap.md](docs/roadmap.md) list the full checks. In short, on the Pi:
 
 - [ ] Fresh install with `--reboot`: the screen draws, and the summary lists BMP280 and SCD41.
 - [ ] For an hour the clock changes every minute without flashing, and a full refresh runs on the hour.
 - [ ] Hotspot, joining WiFi, a wrong password and the router turned off all behave as in [WiFi hotspot](#wifi-hotspot).
 - [ ] In the closed box after 2 hours, temperature and humidity match a reference thermometer and hygrometer.
 - [ ] Disconnect internet: the screen keeps the last weather with "Weather as of".
-- [ ] Run `install.sh` again: settings are kept and no boot changes are made.
+- [ ] Run the install command again: settings are kept and no boot changes are made.
 
 These checks have not been run on real hardware yet; the unit tests use fakes.

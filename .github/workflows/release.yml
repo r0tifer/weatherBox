@@ -1,61 +1,125 @@
-# Builds the archive the stations download. Publish a release on GitHub with a tag such as
-# v1.2.0 (Releases > Draft a new release) and this attaches weatherbox-1.2.0.tar.gz and its
-# .sha256 file to it. Stations install it the next night.
-name: Release archive
+# Releases happen only when you ask for one. Nothing here runs on pushes, pull requests,
+# merges or branch changes.
+#
+# To ship an update: Actions > Release > Run workflow. Pick patch / minor / major (or type an
+# exact version), leave "Test release" unticked, and press the green button. This runs the
+# tests, tags the commit, creates the GitHub release and attaches what the stations download:
+# weatherbox-<version>.tar.gz, its .sha256 file and get.sh. Stations install it the next night.
+#
+# Tick "Test release" to publish a pre-release instead: stations ignore it, and you install it
+# on a test station with get.sh --version v<version>.
+#
+# A release published by hand (Releases > Draft a new release) also gets its files attached.
+name: Release
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
-      tag:
-        description: Existing release tag to (re)build, e.g. v1.2.0
-        required: true
+      bump:
+        description: Which part of the version goes up (ignored if you type a version below)
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: Exact version instead, e.g. 1.2.0 (optional)
+        required: false
+        default: ''
+      prerelease:
+        description: Test release (stations ignore it)
+        type: boolean
+        default: false
+      branch:
+        description: Branch to release from
+        required: false
+        default: main
+  release:
+    types: [published]
 
 permissions:
   contents: write
 
+# One release at a time, and never cancel one halfway
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.branch }}
+          fetch-depth: 0   # all tags, to work out the next version
 
-      - name: Check the tag
+      - name: Work out the version
+        env:
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          BUMP: ${{ inputs.bump }}
+          WANTED: ${{ inputs.version }}
         run: |
+          if [ "$EVENT" = release ]; then
+            TAG="$RELEASE_TAG"
+          else
+            LATEST=$(git tag --list 'v[0-9]*' | sed 's/^v//' | sort -V | tail -n 1)
+            if [ -n "$WANTED" ]; then
+              NEXT="${WANTED#v}"
+            elif [ -z "$LATEST" ]; then
+              NEXT=1.0.0
+            else
+              IFS=. read -r MAJ MIN PAT _ <<< "$LATEST.0.0"
+              case "$BUMP" in
+                major) NEXT="$((MAJ + 1)).0.0" ;;
+                minor) NEXT="$MAJ.$((MIN + 1)).0" ;;
+                *)     NEXT="$MAJ.$MIN.$((PAT + 1))" ;;
+              esac
+            fi
+            if [ -n "$LATEST" ] && [ "$(printf '%s\n%s\n' "$LATEST" "$NEXT" | sort -V | tail -n 1)" != "$NEXT" -o "$LATEST" = "$NEXT" ]; then
+              echo "::error::Version $NEXT is not higher than the latest release, $LATEST. Stations only install higher versions."
+              exit 1
+            fi
+            TAG="v$NEXT"
+            if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+              echo "::error::Tag $TAG already exists"
+              exit 1
+            fi
+          fi
           VERSION="${TAG#v}"
           if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){0,3}$ ]]; then
             echo "::error::Tag '$TAG' should look like v1.2.0"
             exit 1
           fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Releasing $TAG from $(git rev-parse --short HEAD)"
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'   # Raspberry Pi OS Bookworm
 
       - name: Run the tests
+        working-directory: station
         run: |
           python -m pip install -r requirements-dev.txt
           python -m unittest discover -s tests -t .
+          bash -n install.sh && bash -n get.sh
 
       - name: Build the archive
-        run: |
-          sed -i "s/^__version__ = .*/__version__ = '$VERSION'/" epaper_station/__init__.py
-          grep -q "^__version__ = '$VERSION'" epaper_station/__init__.py
-          NAME="weatherbox-$VERSION"
-          mkdir -p "dist/$NAME"
-          cp -r install.sh deploy epaper_station config.example.json README.md "dist/$NAME/"
-          find "dist/$NAME" -name __pycache__ -prune -exec rm -rf {} +
-          tar -C dist --owner=0 --group=0 --numeric-owner -czf "dist/$NAME.tar.gz" "$NAME"
-          (cd dist && sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256")
-          cat "dist/$NAME.tar.gz.sha256"
+        run: tools/build-release.sh "$VERSION"
 
-      - name: Attach it to the release
+      - name: Create the release
+        if: github.event_name == 'workflow_dispatch'
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" dist/weatherbox-*.tar.gz dist/weatherbox-*.tar.gz.sha256 --clobber
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          FLAGS=(--title "weatherBox $TAG" --generate-notes --target "$(git rev-parse HEAD)")
+          [ "$PRERELEASE" = true ] && FLAGS+=(--prerelease) || FLAGS+=(--latest)
+          gh release create "$TAG" "${FLAGS[@]}" dist/*
+
+      - name: Attach the files to the release
+        if: github.event_name == 'release'
+        run: gh release upload "$TAG" dist/* --clobber
