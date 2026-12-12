@@ -44,6 +44,7 @@ class NetworkMonitor(object):
         self.last_retry = None
         self.last_activity = clock()
         self.message_time = None
+        self.message_ttl = self.MESSAGE_TTL
         self.connecting_ssid = None
 
     # -- Thread-safe requests (called from the web app and the GPIO button) -------------------
@@ -54,6 +55,10 @@ class NetworkMonitor(object):
 
     def force_hotspot(self):
         self.requests.put(('force_hotspot', {}))
+
+    def show_message(self, text, ttl=None):
+        # Puts text in the screen's message box straight away (used by the button)
+        self.requests.put(('show_message', {'text': text, 'ttl': ttl}))
 
     def rescan(self):
         self.requests.put(('rescan', {}))
@@ -90,7 +95,7 @@ class NetworkMonitor(object):
 
     def _tick(self):
         now = self.clock()
-        if self.message_time is not None and now - self.message_time >= self.MESSAGE_TTL:
+        if self.message_time is not None and now - self.message_time >= self.message_ttl:
             self.message_time = None
             self.publish(message='')
 
@@ -168,6 +173,10 @@ class NetworkMonitor(object):
         if self.mode != 'hotspot':
             self._start_hotspot('Hotspot started manually')
 
+    def _handle_show_message(self, text, ttl):
+        self._set_message(text, ttl)
+        self.render()
+
     def _handle_rescan(self):
         if self.mode == 'hotspot':
             self.net.stop_hotspot()
@@ -228,8 +237,9 @@ class NetworkMonitor(object):
         self.publish(last_connect={'ssid': ssid or '', 'ok': ok, 'reason': reason,
                                    'time': self.wall_clock()})
 
-    def _set_message(self, message):
+    def _set_message(self, message, ttl=None):
         self.message_time = self.clock()
+        self.message_ttl = ttl or self.MESSAGE_TTL
         self.publish(message=message)
 
     def _set_mode(self, mode, **fields):

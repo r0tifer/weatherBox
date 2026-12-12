@@ -351,11 +351,15 @@ def draw_place_only(draw, place):
 
 def draw_setup_panel(draw, cfg):
     # Shown instead of the weather while the station runs its own WiFi hotspot
-    draw.text((20, 110), 'WiFi setup', font=font(36, True), fill=BLACK)
+    draw.text((20, 108), 'WiFi setup', font=font(36, True), fill=BLACK)
+    # Until an admin password is chosen, the setup page takes the hotspot password
+    login = ('4. Log in with your admin password' if cfg.get('admin_password_hash')
+             else '4. Log in with the same password')
     for i, line in enumerate(('1. Join WiFi: ' + cfg['hotspot_ssid'],
                               '2. Password: ' + cfg['hotspot_psk'],
-                              '3. Open http://' + netctl.HOTSPOT_IP)):
-        draw.text((20, 165 + 48 * i), fit(draw, line, font(34), 760), font=font(34), fill=BLACK)
+                              '3. Open http://' + netctl.HOTSPOT_IP,
+                              login)):
+        draw.text((20, 154 + 41 * i), fit(draw, line, font(32), 760), font=font(32), fill=BLACK)
 
 
 def draw_indoor(draw, indoor, trend=None):
@@ -460,9 +464,49 @@ def build_frame(cfg, state, weather, indoor, messages, time_now, trend=None):
     return image
 
 
+NOTICES = {
+    'shutdown': ('Safe to unplug', ['The station is shutting down. Wait 20 seconds, then unplug '
+                                    'it.',
+                                    'Plug it back in to start it again.']),
+    'reset': ('Factory reset', ['Erasing the WiFi networks and settings.',
+                                'The station restarts, then shows how to join its WiFi setup '
+                                'hotspot.']),
+}
+
+
+def build_notice(kind):
+    # Full screen notice for shutting down or a factory reset; e-paper keeps it with no power
+    title, paragraphs = NOTICES[kind]
+    image = Image.new('1', (SCREEN_WIDTH, SCREEN_HEIGHT), WHITE)
+    draw = ImageDraw.Draw(image)
+    draw.text((40, 60), title, font=font(64, True), fill=BLACK)
+    y = 170
+    for paragraph in paragraphs:
+        for line in wrap(draw, paragraph, font(32), SCREEN_WIDTH - 80):
+            draw.text((40, y), line, font=font(32), fill=BLACK)
+            y += 42
+        y += 20
+    return image
+
+
+def show(image, screen_mode, cfg):
+    if cfg.get('rotate_180'):
+        image = image.rotate(180)
+        screen_mode += '-rotated'  # turning rotation on or off forces a full refresh
+    display.show(image, screen_mode, cfg)
+    return image
+
+
 def render():
     cfg = settings.load()
     state = runtime_state.read()
+    if state['notice'] in NOTICES:
+        image = build_notice(state['notice'])
+        try:
+            show(image, 'notice-' + state['notice'], cfg)
+        except Exception:
+            logging.exception('Screen update failed')
+        return image
 
     # No point fetching while the radio is a hotspot or switching networks
     online = state['mode'] not in ('hotspot', 'connecting', 'offline')
@@ -489,11 +533,8 @@ def render():
 
     image = build_frame(cfg, state, weather, indoor, messages, time_now, trend)
     screen_mode = 'hotspot' if state['mode'] == 'hotspot' else 'normal'
-    if cfg.get('rotate_180'):
-        image = image.rotate(180)
-        screen_mode += '-rotated'  # turning rotation on or off forces a full refresh
     try:
-        display.show(image, screen_mode, cfg)
+        image = show(image, screen_mode, cfg)
     except Exception:
         logging.exception('Screen update failed')
         error = error or 'Screen update failed. Check the display cable.'

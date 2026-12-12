@@ -1,32 +1,23 @@
 # -*- coding:utf-8 -*-
 
 # Entry point for the epaper-station systemd service (python3 -m epaper_station.manager): runs the network monitor (hotspot
-# fallback), the indoor sensors, the force-hotspot button and the management web app in one process.
+# fallback), the indoor sensors, the button and the management web app in one process.
 
 import logging
-import subprocess
-import sys
 import threading
 import time
 
 from . import netctl, runtime_state, settings
+from .buttons import Gestures, start_button
 from .network_monitor import NetworkMonitor
+from .station_actions import StationActions, trigger_render
 from .webapp import create_app
 
-RENDER_COMMAND = [sys.executable, '-m', 'epaper_station.render']
-BUTTON_HOLD_SECONDS = 5
 WEB_PORT = 80
 SENSOR_INTERVAL = 30       # seconds between indoor readings
 SENSOR_REDETECT = 300      # seconds between looks for a missing sensor
 
 log = logging.getLogger('epaper_station.manager')
-
-
-def trigger_render():
-    # Run in a thread so callers don't wait for the e-paper refresh; the render script's own
-    # lock keeps it from clashing with the cron run
-    threading.Thread(target=subprocess.run, args=(RENDER_COMMAND,),
-                     kwargs={'timeout': 300, 'cwd': settings.PROJECT_DIR}, daemon=True).start()
 
 
 def sensor_loop(sensors, publish, stop_event, clock=time.monotonic, wall_clock=time.time):
@@ -65,25 +56,6 @@ def start_sensors(publish, stop_event):
     return thread
 
 
-def start_button(monitor, pin):
-    if pin in settings.RESERVED_GPIO:
-        log.warning('GPIO %s is used by the display or sensors; the button is disabled. '
-                    'Set button_gpio in config.json (27 is the default).', pin)
-        return None
-    try:
-        from gpiozero import Button
-    except ImportError:
-        log.warning('gpiozero is not installed; the force-hotspot button is disabled')
-        return None
-    try:
-        button = Button(pin, hold_time=BUTTON_HOLD_SECONDS)
-    except Exception as e:
-        log.warning('Could not set up the button on GPIO %s: %s', pin, e)
-        return None
-    button.when_held = monitor.force_hotspot
-    return button
-
-
 def main():
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(name)s: %(message)s')
     cfg = settings.load()
@@ -99,9 +71,11 @@ def main():
     threading.Thread(target=monitor.run, args=(stop_event,), name='network-monitor',
                      daemon=True).start()
     start_sensors(runtime_state.update, stop_event)
-    button = start_button(monitor, cfg['button_gpio'])  # keep a reference so it stays active
+    actions = StationActions()
+    gestures = Gestures(monitor.show_message, monitor.force_hotspot, actions)
+    button = start_button(gestures, cfg['button_gpio'], stop_event)  # keep a reference so it stays active
 
-    app = create_app(monitor, trigger_render)
+    app = create_app(monitor, trigger_render, actions=actions)
     try:
         from waitress import serve
         serve(app, host='0.0.0.0', port=WEB_PORT, threads=4)

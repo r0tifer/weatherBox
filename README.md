@@ -120,8 +120,29 @@ BMP280's temperature. If one sensor is missing, the station shows what the other
 
 ### Button
 
-Momentary push button between pin 13 (GPIO 27) and pin 14 (GND). Hold for 5 seconds to start
-the hotspot. Change the pin with `button_gpio` in `config.json` (it takes the GPIO number,
+Momentary push button between pin 13 (GPIO 27) and pin 14 (GND). How long it is held picks
+what it does; while it is held, the message box (lower right) counts up through the choices
+("Release now for WiFi setup", "Release now to shut down", ...):
+
+| Hold | Action |
+|---|---|
+| short press (under 5 s) | shows the station's address and network, e.g. "IP 10.0.1.126 on Home (weatherstation.local)", for a minute |
+| 5 s | WiFi setup: starts the hotspot (see [WiFi hotspot](#wifi-hotspot)) |
+| 10 s | shuts down; the screen ends on "Safe to unplug" (wait 20 seconds, then unplug) |
+| 20 s | factory reset, after a second short press to confirm (see below) |
+
+15 s is kept free for CO₂ calibration (roadmap Phase 4).
+
+**Factory reset.** After a 20-second hold the screen says "Press the button again to erase
+WiFi and settings. Wait to cancel." Press once more within 15 seconds to confirm; otherwise,
+or with a long press, it says "Factory reset cancelled". A reset forgets every saved WiFi
+network, the admin password, the town, units and other choices, and removes the cached
+weather, location guess and trend history. It keeps the hotspot name and password and the
+hardware settings (`button_gpio`, `rotate_180`, refresh settings). The station then restarts
+and, with no network, starts its setup hotspot about 90 seconds later. **Factory reset** on
+the Status page does the same. An Ethernet cable keeps the hotspot off, so unplug it first.
+
+Change the pin with `button_gpio` in `config.json` (it takes the GPIO number,
 not the pin number). GPIO 17, which older versions used, is now the display's RST pin, so a
 setting of 17 is moved to 27 automatically.
 
@@ -178,8 +199,9 @@ The station starts the hotspot when:
 - the network has been down for 5 minutes, or
 - the button is held for 5 seconds, or **Start hotspot** is pressed on the Status page.
 
-The screen then shows the hotspot name (`WeatherStation-XXXX`), its password and the address
-`http://10.42.0.1`. Phones usually open the setup page by themselves after joining.
+The screen then shows the hotspot name (`WeatherStation-XXXX`), its password, the address
+`http://10.42.0.1` and which password logs in to the setup page: the same hotspot password
+until an admin password has been chosen. Phones usually open the setup page by themselves after joining.
 
 Pick your network, enter its password and press **Connect**. Your phone drops off the hotspot
 at that point, because the Pi has a single WiFi radio; watch the station's screen for the
@@ -301,6 +323,8 @@ epaper_station/            the Python package, run as python3 -m epaper_station.
   icons.py                 weather icons drawn with Pillow
   sensors.py               BMP280 and SCD41 drivers (I2C)
   manager.py               service entry point: network monitor, sensors, button and web app
+  buttons.py               button gestures (short press, 5/10/20 s holds)
+  station_actions.py       shutdown, factory reset and the address shown by the button
   network_monitor.py       decides when to run the WiFi hotspot
   netctl.py                NetworkManager (nmcli) and system commands
   webapp.py                management web app; templates/ and static/ hold its pages
