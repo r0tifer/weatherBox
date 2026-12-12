@@ -83,7 +83,7 @@ configure_boot() {
 
     [ -f "$config" ] || die "$config not found."
 
-    for param in spi i2c_arm; do
+    for param in spi i2c_arm watchdog; do
         if grep -qE "^[[:space:]]*dtparam=$param=off" "$config"; then
             backup_once "$config"
             sed -i -E "s/^([[:space:]]*)dtparam=$param=off/\1dtparam=$param=on/" "$config"

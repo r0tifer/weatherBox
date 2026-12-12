@@ -179,7 +179,7 @@ again to update the station. It:
 
 - installs the packages (Flask, gpiozero, Pillow, spidev, smbus2, DejaVu fonts,
   NetworkManager pieces, i2c-tools)
-- turns on SPI (display) and I²C (sensors) in `config.txt`, under `[all]`, and loads the
+- turns on SPI (display), I²C (sensors) and the hardware watchdog in `config.txt`, under `[all]`, and loads the
   `i2c-dev` module at boot. The file is backed up as `config.txt.epaper-bak-<date>` before
   the first change. Lines that an install for the old 4.3" UART display added are left alone.
 - copies the station to `/opt/epaper_clock/releases/<version>-<time>/`, points

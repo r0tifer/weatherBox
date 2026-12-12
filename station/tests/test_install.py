@@ -64,7 +64,7 @@ class ConfigureBootTest(unittest.TestCase):
         self.assertTrue(config.startswith(CONFIG))  # nothing existing is touched
         # New lines go under [all], not inside the [pi4] section that ended the file
         self.assertTrue(config.endswith('\n[all]\n# Added by the epaper_clock installer\n'
-                                        'dtparam=spi=on\ndtparam=i2c_arm=on\n'))
+                                        'dtparam=spi=on\ndtparam=i2c_arm=on\ndtparam=watchdog=on\n'))
         self.assertNotIn('enable_uart', config)
         self.assertEqual(self.backups(), [b for b in self.backups() if b.startswith('config.txt')])
         self.assertEqual(len(self.backups()), 1)
@@ -85,7 +85,8 @@ class ConfigureBootTest(unittest.TestCase):
         out, _ = self.configure()
         self.assertIn('CHANGED=1', out)
         self.assertEqual(self.read('config.txt'),
-                         'dtparam=spi=on\ndtparam=i2c_arm=on\nenable_uart=1\ndtoverlay=disable-bt\n')
+                         'dtparam=spi=on\ndtparam=i2c_arm=on\nenable_uart=1\ndtoverlay=disable-bt\n'
+                         '\n[all]\n# Added by the epaper_clock installer\ndtparam=watchdog=on\n')
 
     def test_main_does_not_run_when_sourced(self):
         result = subprocess.run(['bash', '-c', 'source "$1"; echo sourced', 'test', INSTALL_SH],
