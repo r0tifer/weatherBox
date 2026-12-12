@@ -1,0 +1,12 @@
+[Unit]
+Description=Check for a new weather station release every night
+
+[Timer]
+# Between 3 and 5 AM local time, so the screen's full refresh after an update happens overnight
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=2h
+# The Pi has no clock battery: a run missed while it was off happens after the next boot
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -12,7 +12,7 @@ import time
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import geocode, netctl, runtime_state, settings
+from . import geocode, netctl, runtime_state, settings, updater
 
 HOTSPOT_SUBNET = '10.42.0.'
 LOGIN_ATTEMPTS = 5
@@ -287,7 +287,8 @@ def create_app(monitor, render, net=netctl, settings_mod=settings, state_mod=run
         state = state_mod.read()
         last_render = state['last_render']
         return render_template('status.html', state=state, cfg=settings_mod.load(),
-                               hostname=net.hostname(),
+                               hostname=net.hostname(), version=updater.Updater(cfg={}).installed_version(),
+                               update_status=updater.describe_status(),
                                last_render=time.strftime('%Y-%m-%d %H:%M:%S',
                                                          time.localtime(last_render))
                                if last_render else 'never')
@@ -298,6 +299,13 @@ def create_app(monitor, render, net=netctl, settings_mod=settings, state_mod=run
         if name == 'refresh':
             render()
             flash('The display is refreshing.', 'ok')
+        elif name == 'check_update':
+            try:
+                net.start_update()
+                flash('Checking for updates. If there is one, the station installs it and '
+                      'restarts in a few minutes.', 'ok')
+            except netctl.NetError as e:
+                flash("Couldn't start the update check: {}".format(e), 'error')
         elif name == 'force_hotspot':
             monitor.force_hotspot()
             flash('Starting the hotspot. It stays on for 15 minutes after the last page visit.',

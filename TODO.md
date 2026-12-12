@@ -459,9 +459,9 @@ This has to work, with a safe way back, before more features are built.
   networks are included, so the file must be treated as secret.
 
 **Steps**
-- [ ] Add a version number: `epaper_station/__init__.py` `__version__`, shown on the Status page.
-- [ ] Change the install layout to `/opt/epaper_clock/releases/<version>/`, with `/opt/epaper_clock/current` pointing to the active one. `config.json` moves to `/opt/epaper_clock/` (shared by all releases); update `settings.PROJECT_DIR` to match.
-- [ ] Add `epaper_station/updater.py` with `check()`, `download(version)`, `apply(version)` and `rollback()`. `apply` runs the installer's `install_app` step against the new release folder, switches `current` over, restarts the service, and waits for `/login` to answer.
+- [x] Add a version number: `epaper_station/__init__.py` `__version__`, shown on the Status page (stamped from the release tag).
+- [x] Change the install layout to `/opt/epaper_clock/releases/<version>/`, with `/opt/epaper_clock/current` pointing to the active one. `config.json` moves to `/opt/epaper_clock/` (shared by all releases); update `settings.PROJECT_DIR` to match.
+- [x] Add `epaper_station/updater.py` with `check()`, `download(version)`, `apply(version)` and `rollback()`. `apply` runs the installer's `install_app` step against the new release folder, switches `current` over, restarts the service, and waits for `/login` to answer.
 - [ ] Status page: show "Update available: v1.3 (what's new…)" with an "Install update" button, and a "Check every night" setting.
 - [ ] Installer: install and turn on `unattended-upgrades` with security updates only.
 - [ ] Settings page: "Download backup" (a JSON file with settings and saved networks, admin password hash removed) and "Restore from backup" (upload, then confirm).

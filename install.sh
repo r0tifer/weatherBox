@@ -1,22 +1,26 @@
 #!/bin/bash
 # Installs or updates the e-paper weather station on Raspberry Pi OS Bookworm or newer.
-# Run from this folder:  sudo ./install.sh [--reboot]
+# Run from this folder:  sudo ./install.sh [--reboot] [--tailscale]
 #
 # Safe to run again for updates: settings in /opt/epaper_clock/config.json are kept, and boot
 # configuration is only changed (with a backup) when something is missing.
 #
-#   --reboot   reboot automatically at the end if the boot configuration changed
-
+#   --reboot     reboot automatically at the end if the boot configuration changed
+#   --tailscale  also install Tailscale for remote help (see README, "Remote help")
+#   --update     used by the automatic updater: no packages unless one is missing, no checks
+#   --activate   used by the updater to go back: switch to this already installed version
 INSTALL_DIR=/opt/epaper_clock
 LOG_FILE=/var/log/epaper_clock_install.log
 SERVICE=epaper-station.service
+UPDATE_TIMER=epaper-update.timer
+KEEP_RELEASES=3  # the current version and the two before it
 SENSORS_FOUND=
 BUTTON_GPIO=27   # force-hotspot button (BCM), physical pin 13
 
 APT_PACKAGES=(
     python3-flask python3-waitress python3-gpiozero python3-lgpio python3-pil
     python3-spidev python3-smbus2 fonts-dejavu-core i2c-tools
-    network-manager dnsmasq-base iw rfkill avahi-daemon cron
+    network-manager dnsmasq-base iw rfkill avahi-daemon cron curl
 )
 MODULES_FILE=/etc/modules-load.d/epaper_clock.conf
 PACKAGE=epaper_station
@@ -115,8 +119,20 @@ load_i2c_module() {
 # Software
 
 install_packages() {
-    say "Installing packages"
+    local update_only=${1:-0} missing=() pkg
     export DEBIAN_FRONTEND=noninteractive
+    if [ "$update_only" -eq 1 ]; then
+        # Nightly updates only touch apt when a new version needs a package that isn't there
+        for pkg in "${APT_PACKAGES[@]}"; do
+            dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'ok installed' || missing+=("$pkg")
+        done
+        [ ${#missing[@]} -eq 0 ] && return 0
+        say "Installing new packages: ${missing[*]}"
+        apt-get update
+        apt-get install -y "${missing[@]}"
+        return 0
+    fi
+    say "Installing packages"
     apt-get update
     apt-get install -y "${APT_PACKAGES[@]}"
 
@@ -124,24 +140,44 @@ install_packages() {
     systemctl is-active --quiet NetworkManager || die "NetworkManager is not running."
 }
 
+source_version() {
+    sed -n "s/^__version__ = '\(.*\)'/\1/p" "$1/$PACKAGE/__init__.py" | head -n 1
+}
+
+# Layout (all versions share config.json and the cache in /var/lib/epaper_clock):
+#   $INSTALL_DIR/releases/<version>-<time>/   one folder per installed version
+#   $INSTALL_DIR/current -> releases/...       the running version, switched atomically
+#   $INSTALL_DIR/epaper_station -> current/epaper_station   so the service and cron are unchanged
 install_app() {
-    local src=$1 f
-    say "Copying the station to $INSTALL_DIR"
-    mkdir -p "$INSTALL_DIR"
-    # Replace the package entirely so files removed from the project don't linger
-    rm -rf "${INSTALL_DIR:?}/$PACKAGE"
-    cp -r "$src/$PACKAGE" "$INSTALL_DIR/"
-    find "$INSTALL_DIR/$PACKAGE" -name __pycache__ -prune -exec rm -rf {} +
-    find "$INSTALL_DIR/$PACKAGE" -type d -exec chmod 755 {} +
-    find "$INSTALL_DIR/$PACKAGE" -type f -exec chmod 644 {} +
+    local src=$1 f name dest
+    name="$(source_version "$src")"
+    name="${name:-dev}-$(date +%Y%m%d-%H%M%S)"
+    dest="$INSTALL_DIR/releases/$name"
+    say "Copying version $name to $dest"
+    mkdir -p "$INSTALL_DIR/releases"
+    rm -rf "$dest" "$dest.partial"
+    mkdir "$dest.partial"
+    cp -r "$src/$PACKAGE" "$src/deploy" "$src/install.sh" "$src/config.example.json" "$dest.partial/"
+    find "$dest.partial" -name __pycache__ -prune -exec rm -rf {} +
+    find "$dest.partial" -type d -exec chmod 755 {} +
+    find "$dest.partial" -type f -exec chmod 644 {} +
+    chmod 755 "$dest.partial/install.sh"
+    mv "$dest.partial" "$dest"
     install -m 644 "$src/config.example.json" "$INSTALL_DIR/config.example.json"
 
-    # Files from installs before the package layout
+    # Files from installs before the package layout, and the package folder from installs
+    # before releases/ (it becomes a link)
     for f in Waveshare_43inch_ePaper.py weather_time_render.py settings.py runtime_state.py \
              netctl.py network_monitor.py webapp.py station_manager.py geo_ip.py; do
         rm -f "$INSTALL_DIR/$f"
     done
     rm -rf "$INSTALL_DIR/templates" "$INSTALL_DIR/static" "$INSTALL_DIR/__pycache__"
+    if [ -d "$INSTALL_DIR/$PACKAGE" ] && [ ! -L "$INSTALL_DIR/$PACKAGE" ]; then
+        rm -rf "${INSTALL_DIR:?}/$PACKAGE"
+    fi
+    [ -L "$INSTALL_DIR/$PACKAGE" ] || ln -s "current/$PACKAGE" "$INSTALL_DIR/$PACKAGE"
+    switch_release "$dest"
+    prune_releases
 
     # Keep existing settings; carry over the old config files on first install
     for f in config.json geo_ip.json; do
@@ -160,17 +196,62 @@ install_app() {
     station_python "from epaper_station import settings; settings.load()"
 }
 
+switch_release() {
+    # Rename a new link over 'current' so a power cut leaves either the old or the new version
+    local dest=$1
+    ln -sfn "releases/$(basename "$dest")" "$INSTALL_DIR/.current.tmp"
+    mv -T "$INSTALL_DIR/.current.tmp" "$INSTALL_DIR/current"
+    say "Active version: $(basename "$dest")"
+}
+
+prune_releases() {
+    # Keep the newest few (always including the current one) so the updater can go back
+    local current dir count=0
+    current=$(readlink -f "$INSTALL_DIR/current")
+    while IFS= read -r dir; do
+        [ "$(readlink -f "$dir")" = "$current" ] && continue
+        count=$((count + 1))
+        [ "$count" -lt "$KEEP_RELEASES" ] && continue
+        rm -rf "$dir"
+    done < <(ls -1dt "$INSTALL_DIR"/releases/*/ 2>/dev/null | sed 's:/$::')
+}
+
 install_system_files() {
     local src=$1
-    say "Installing the service, cron job and captive-portal DNS"
+    say "Installing the service, cron job, update timer and captive-portal DNS"
     mkdir -p /etc/NetworkManager/dnsmasq-shared.d
     install -m 644 "$src/deploy/captive-dns.conf" /etc/NetworkManager/dnsmasq-shared.d/epaper-captive.conf
     install -m 644 "$src/deploy/epaper-station.service" "/etc/systemd/system/$SERVICE"
+    install -m 644 "$src/deploy/epaper-update.service" /etc/systemd/system/epaper-update.service
+    install -m 644 "$src/deploy/$UPDATE_TIMER" "/etc/systemd/system/$UPDATE_TIMER"
     install -m 644 "$src/deploy/epaper_clock.cron" /etc/cron.d/epaper_clock
 
     systemctl daemon-reload
     systemctl enable "$SERVICE" >/dev/null
+    systemctl enable --now "$UPDATE_TIMER" >/dev/null
     systemctl restart "$SERVICE"
+}
+
+# ---------------------------------------------------------------------------------------------
+# Remote help
+
+install_tailscale() {
+    # Tailscale's own installer adds its apt repository; 'tailscale up' then joins your tailnet.
+    # With TS_AUTHKEY set (sudo TS_AUTHKEY=tskey-... ./install.sh --tailscale) it joins without
+    # a browser; otherwise it prints a login link to open on your phone or computer.
+    if ! command -v tailscale >/dev/null; then
+        say "Installing Tailscale"
+        curl -fsSL https://tailscale.com/install.sh | sh
+    fi
+    systemctl enable --now tailscaled >/dev/null
+    say "Joining your Tailscale network as $(hostname), with Tailscale SSH on"
+    if [ -n "${TS_AUTHKEY:-}" ]; then
+        tailscale up --ssh --hostname="$(hostname)" --auth-key="$TS_AUTHKEY" ||
+            warn "tailscale up failed; run: sudo tailscale up --ssh"
+    else
+        tailscale up --ssh --hostname="$(hostname)" ||
+            warn "tailscale up failed; run: sudo tailscale up --ssh"
+    fi
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -253,27 +334,53 @@ summary() {
 
 main() {
     set -euo pipefail
-    local reboot_requested=0 src
+    local reboot_requested=0 tailscale=0 mode=install src
     src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     for arg in "$@"; do
         case "$arg" in
             --reboot) reboot_requested=1 ;;
-            -h|--help) sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+            --tailscale) tailscale=1 ;;
+            --update) mode=update ;;
+            --activate) mode=activate ;;
+            -h|--help) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
             *) die "Unknown option: $arg" ;;
         esac
     done
 
     check_system
     exec > >(tee -a "$LOG_FILE") 2>&1
-    say "Install started $(date)"
+    say "Install ($mode) started $(date)"
 
-    install_packages
-    configure_boot "$(boot_dir)"
-    load_i2c_module
-    install_app "$src"
-    install_system_files "$src"
-    verify
-    summary "$reboot_requested"
+    case "$mode" in
+        activate)
+            # Run from an installed version's own folder to make it the running one again
+            [ "$(readlink -f "$(dirname "$src")")" = "$(readlink -f "$INSTALL_DIR/releases")" ] ||
+                die "--activate only works from a folder in $INSTALL_DIR/releases."
+            switch_release "$src"
+            install_system_files "$src"
+            ;;
+        update)
+            install_packages 1
+            configure_boot "$(boot_dir)"
+            load_i2c_module
+            install_app "$src"
+            install_system_files "$src"
+            if [ "$BOOT_CHANGED" -eq 1 ]; then
+                warn "This version changed the boot configuration; it takes effect at the next reboot."
+            fi
+            ;;
+        install)
+            install_packages
+            configure_boot "$(boot_dir)"
+            load_i2c_module
+            install_app "$src"
+            install_system_files "$src"
+            if [ "$tailscale" -eq 1 ]; then install_tailscale; fi
+            verify
+            summary "$reboot_requested"
+            ;;
+    esac
+    say "Done $(date)"
 }
 
 # Only run when executed, so the tests can source this file and call single functions

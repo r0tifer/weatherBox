@@ -5,7 +5,7 @@ from unittest import mock
 
 from tests.helpers import TempStationTest
 from werkzeug.security import generate_password_hash
-from epaper_station import netctl, runtime_state, settings, webapp
+from epaper_station import updater, netctl, runtime_state, settings, webapp
 
 HOTSPOT_CLIENT = {'REMOTE_ADDR': '10.42.0.23'}
 LAN_CLIENT = {'REMOTE_ADDR': '192.168.1.20'}
@@ -64,6 +64,9 @@ class FakeNet(object):
 
     def shutdown(self):
         self.calls.append(('shutdown',))
+
+    def start_update(self):
+        self.calls.append(('start_update',))
 
 
 class WebAppTest(TempStationTest):
@@ -311,6 +314,18 @@ class WebAppTest(TempStationTest):
         with mock.patch.object(webapp.threading, 'Timer') as timer:
             self.post('/action', {'name': 'reboot'}, form_page='/status')
         timer.assert_called_once_with(2, self.net.reboot)
+
+    def test_software_version_and_update_check(self):
+        self.set_admin_password()
+        with mock.patch.object(updater, 'DATA_DIR', self.tmp.name + '/var'):
+            page = self.client.get('/status', environ_base=LAN_CLIENT).get_data(as_text=True)
+            self.assertIn('Version dev · Not checked yet', page)
+            updater.write_status(result='rolled_back', failed_version='1.3', time=0)
+            page = self.client.get('/status', environ_base=LAN_CLIENT).get_data(as_text=True)
+            self.assertIn('Version 1.3 did not start properly', page)
+        response = self.post('/action', {'name': 'check_update'}, form_page='/status')
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.net.calls, [('start_update',)])
 
     def test_shutdown_and_factory_reset_actions(self):
         self.set_admin_password()

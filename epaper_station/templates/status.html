@@ -15,11 +15,13 @@
   <dd>{% if state.indoor %}{% set i = state.indoor %}{% if i.temp is not none %}{{ i.temp }}°{{ i.unit }}{% endif %}{% if i.humidity is not none %}, {{ i.humidity }}% humidity{% endif %}{% if i.co2 is not none %}, CO₂ {{ i.co2 }} ppm{% endif %}{% if i.pressure %}, {{ i.pressure }}{% endif %}{% else %}No reading{% endif %}</dd>
   <dt>Sensors</dt>
   <dd>{% if state.sensors_found is none %}Starting{% elif state.sensors_found %}{{ state.sensors_found|join(', ') }}{% else %}None found{% endif %}</dd>
+  <dt>Software</dt>
+  <dd>Version {{ version }} · {{ update_status }}{% if not cfg.auto_update %} · automatic updates are off{% endif %}</dd>
   {% if state.message %}<dt>Message</dt><dd>{{ state.message }}</dd>{% endif %}
   {% if state.last_error %}<dt>Last error</dt><dd class="error-text">{{ state.last_error }}</dd>{% endif %}
 </dl>
 <div class="row">
-  {% for name, label, style in [('refresh', 'Refresh display', 'secondary'), ('force_hotspot', 'Start hotspot', 'secondary'), ('reboot', 'Reboot', 'danger'), ('shutdown', 'Shut down', 'danger'), ('factory_reset', 'Factory reset', 'danger')] %}
+  {% for name, label, style in [('refresh', 'Refresh display', 'secondary'), ('check_update', 'Check for updates', 'secondary'), ('force_hotspot', 'Start hotspot', 'secondary'), ('reboot', 'Reboot', 'danger'), ('shutdown', 'Shut down', 'danger'), ('factory_reset', 'Factory reset', 'danger')] %}
   <form method="post" action="{{ url_for('action') }}" {% if style == 'danger' %}data-confirm="{{ 'Erase the saved WiFi networks, the admin password and all settings, then restart? The hotspot name and password stay the same.' if name == 'factory_reset' else label + ' the station?' }}" onsubmit="return confirm(this.dataset.confirm)"{% endif %}>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="name" value="{{ name }}">

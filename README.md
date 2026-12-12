@@ -25,6 +25,8 @@ Requires Raspberry Pi OS Bookworm or newer (uses NetworkManager). The Pi 3B's Wi
 - [The screen](#the-screen)
 - [Settings and secrets](#settings-and-secrets)
 - [Upgrading an existing station](#upgrading-an-existing-station)
+- [Automatic updates](#automatic-updates)
+- [Remote help (Tailscale)](#remote-help-tailscale)
 - [Data sources](#data-sources)
 - [Troubleshooting](#troubleshooting)
 - [Project layout](#project-layout)
@@ -151,7 +153,8 @@ setting of 17 is moved to 27 automatically.
 Copy this folder to the Pi and run:
 
 ```sh
-sudo ./install.sh            # add --reboot to reboot automatically when needed
+sudo ./install.sh            # add --reboot to reboot automatically when needed,
+                             # --tailscale for remote help (see below)
 ```
 
 The script does everything needed on a fresh Raspberry Pi OS install, and is safe to run
@@ -162,9 +165,11 @@ again to update the station. It:
 - turns on SPI (display) and I²C (sensors) in `config.txt`, under `[all]`, and loads the
   `i2c-dev` module at boot. The file is backed up as `config.txt.epaper-bak-<date>` before
   the first change. Lines that an install for the old 4.3" UART display added are left alone.
-- copies the station to `/opt/epaper_clock` and creates its settings
+- copies the station to `/opt/epaper_clock/releases/<version>-<time>/`, points
+  `/opt/epaper_clock/current` at it and creates the settings
 - installs the `epaper-station` service (network monitor, sensors and web page), the cron job
-  that redraws the screen every minute and the captive-portal DNS setting
+  that redraws the screen every minute, the nightly update timer and the captive-portal DNS
+  setting
 - checks the web page responds and, once the boot changes are active, draws the screen and
   reports which sensors it found
 - prints the hotspot name and password; a log of the run is kept in
@@ -271,7 +276,8 @@ hotspot password works again on the next login.
 
 ## Upgrading an existing station
 
-Run `install.sh` again. Existing passwords, units and other settings are retained (a button on
+Stations update themselves (see [Automatic updates](#automatic-updates)). To update by
+hand, run `install.sh` again. Existing passwords, units and other settings are retained (a button on
 GPIO 17 moves to GPIO 27, see [Button](#button)). The old
 city and ZIP (including an existing `geo_ip.json`) are resolved when the station next has
 internet.
@@ -284,6 +290,87 @@ internet.
 A failed weather request keeps the last reading with "Weather as of"; changing town or units
 prevents readings from the previous selection being reused. No location is preselected on a
 fresh install. Daily forecasts are fetched for later features but are not displayed yet.
+
+## Automatic updates
+
+Every station updates itself from this repository's GitHub releases, so a station you've
+given away needs nothing from its owner.
+
+**To ship an update to every station:** on GitHub, open **Releases → Draft a new release**,
+create a tag such as `v1.2.0` (higher than the last one), and press **Publish release**. The
+*Release archive* workflow runs the tests and attaches `weatherbox-1.2.0.tar.gz` and its
+`.sha256` file to the release (a minute or two; if the tests fail, nothing is attached and no
+station updates). Each station picks it up the next night between 3 and 5 AM.
+
+On each station, `epaper-update.timer` runs `python3 -m epaper_station.updater run`, which:
+
+1. asks GitHub for the latest release (drafts and pre-releases are ignored) and stops if it
+   isn't newer than the installed version,
+2. downloads the archive, checks it against the `.sha256` file, and runs its
+   `install.sh --update`. That installs the new version into its own folder under
+   `releases/` and switches `current` to it in one step, so a power cut leaves either the old
+   or the new version. `config.json` sits outside the release folders and is never touched,
+3. waits up to 2 minutes for the service to run and the web page to answer (and checks it
+   still answers 20 seconds later), and
+4. if it doesn't, runs the previous version's own `install.sh --activate` to switch back.
+   That version is then skipped until a newer release comes out.
+
+The last three versions stay installed. The Status page shows the version, what the last
+update did, and a **Check for updates** button.
+
+Settings in `config.json`:
+
+- `auto_update` (default `true`): set to `false` to stop the nightly updates (for example on
+  your own test station).
+- `update_repo` (default `r0tifer/weatherBox`): the GitHub repository to take releases from.
+
+The repository must be public for stations to see its releases. For a private one, put a
+read-only fine-grained token (Contents: read, this repository only) in
+`/etc/epaper_clock/github-token` (`sudo install -m 600 /dev/stdin /etc/epaper_clock/github-token`,
+paste it, then Ctrl+D).
+
+To try a release on one station first, publish it as a **pre-release**: the workflow still
+attaches the archive, but stations ignore it. Download the archive onto your test station,
+unpack it and run its `sudo ./install.sh`. When it works, edit the release and untick
+**Set as a pre-release**; every station then takes it the next night.
+
+| Command (in `/opt/epaper_clock`) | What it does |
+|---------|--------------|
+| `python3 -m epaper_station.updater status` | installed version and the last update result |
+| `python3 -m epaper_station.updater check` | whether a newer release exists |
+| `sudo python3 -m epaper_station.updater run --force` | update now, even if updates are off or this version failed before |
+| `sudo python3 -m epaper_station.updater rollback` | go back to the previous installed version |
+| `journalctl -u epaper-update` | what the nightly runs did |
+
+A station installed straight from a git checkout reports version `dev` and takes the first
+release it sees.
+
+## Remote help (Tailscale)
+
+[Tailscale](https://tailscale.com/) lets you log in to a station from your own computer,
+wherever it is, without changing the owner's router. Ask the owner first: it gives you a way
+into a computer on their home network.
+
+1. Make a free Tailscale account and install Tailscale on your computer.
+2. Install the station with `sudo ./install.sh --tailscale`. It prints a login link; open it
+   and approve the station. To skip the link, make an auth key in the Tailscale admin console
+   (Settings → Keys) and run `sudo TS_AUTHKEY=tskey-... ./install.sh --tailscale`.
+3. In the admin console, open the station's **⋯** menu and choose **Disable key expiry**.
+   Otherwise it drops off your network after 180 days and needs a login on site.
+4. Give each station its own name before installing (`sudo hostnamectl set-hostname
+   weatherbox-grandma`); Tailscale uses it.
+
+Tailscale SSH is turned on, so `ssh root@weatherbox-grandma` works from your computer (your
+tailnet's access rules must allow SSH as root; the default rules ask you to confirm in the
+browser). The station's web page is at `http://weatherbox-grandma/` too.
+
+To push an update to every station now instead of waiting for the night, run from your
+computer:
+
+```sh
+tools/update-all.sh                    # every online station whose name starts with weatherbox
+tools/update-all.sh weatherbox-grandma # just one
+```
 
 ## Data sources
 
@@ -333,7 +420,10 @@ epaper_station/            the Python package, run as python3 -m epaper_station.
   weather.py               Open-Meteo current weather and daily forecasts
   trends.py                readings history and rising / steady / falling trends
   geocode.py               town search and legacy location resolution
-deploy/                    systemd unit, cron job and captive-portal DNS setting
+  updater.py               nightly updates from GitHub releases, with rollback
+deploy/                    systemd units (service, update timer), cron job and captive-portal DNS setting
+tools/update-all.sh        run on your computer: update every station now over Tailscale
+.github/workflows/         tests on every push; release archive on every published release
 tests/                     unit tests; fakes stand in for the display and sensors
 ```
 
