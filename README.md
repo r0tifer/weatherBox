@@ -199,8 +199,9 @@ The station starts the hotspot when:
 - the network has been down for 5 minutes, or
 - the button is held for 5 seconds, or **Start hotspot** is pressed on the Status page.
 
-The screen then shows the hotspot name (`WeatherStation-XXXX`), its password and the address
-`http://10.42.0.1`. Phones usually open the setup page by themselves after joining.
+The screen then shows the hotspot name (`WeatherStation-XXXX`), its password, the address
+`http://10.42.0.1` and which password logs in to the setup page: the same hotspot password
+until an admin password has been chosen. Phones usually open the setup page by themselves after joining.
 
 Pick your network, enter its password and press **Connect**. Your phone drops off the hotspot
 at that point, because the Pi has a single WiFi radio; watch the station's screen for the

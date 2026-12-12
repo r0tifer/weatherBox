@@ -351,11 +351,15 @@ def draw_place_only(draw, place):
 
 def draw_setup_panel(draw, cfg):
     # Shown instead of the weather while the station runs its own WiFi hotspot
-    draw.text((20, 110), 'WiFi setup', font=font(36, True), fill=BLACK)
+    draw.text((20, 108), 'WiFi setup', font=font(36, True), fill=BLACK)
+    # Until an admin password is chosen, the setup page takes the hotspot password
+    login = ('4. Log in with your admin password' if cfg.get('admin_password_hash')
+             else '4. Log in with the same password')
     for i, line in enumerate(('1. Join WiFi: ' + cfg['hotspot_ssid'],
                               '2. Password: ' + cfg['hotspot_psk'],
-                              '3. Open http://' + netctl.HOTSPOT_IP)):
-        draw.text((20, 165 + 48 * i), fit(draw, line, font(34), 760), font=font(34), fill=BLACK)
+                              '3. Open http://' + netctl.HOTSPOT_IP,
+                              login)):
+        draw.text((20, 154 + 41 * i), fit(draw, line, font(32), 760), font=font(32), fill=BLACK)
 
 
 def draw_indoor(draw, indoor, trend=None):
