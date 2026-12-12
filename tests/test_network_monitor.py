@@ -171,6 +171,8 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual(self.state['last_connect'], {'ssid': 'Home', 'ok': True, 'reason': '',
                                                       'time': 1000000.0 + self.now})
         self.assertEqual(self.renders, renders + 2)  # connecting, then online
+        self.advance(NetworkMonitor.CONNECTED_TTL)
+        self.assertEqual(self.state['message'], '')
 
     def test_connect_failure_restarts_hotspot(self):
         self.start_in_hotspot()
