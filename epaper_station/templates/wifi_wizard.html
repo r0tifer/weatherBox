@@ -17,6 +17,7 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <fieldset class="network-list">
     <legend>Networks in range</legend>
+    <div class="network-scroll">
     {% for n in networks %}
     <label class="network">
       <input type="radio" name="ssid" value="{{ n.ssid }}" data-open="{{ 'yes' if n.open else 'no' }}" required {{ 'checked' if n.ssid == selected }}>
@@ -25,6 +26,7 @@
       <span class="lock">{{ 'Open' if n.open else '🔒' }}</span>
     </label>
     {% endfor %}
+    </div>
   </fieldset>
   <div id="password-row">
     <label for="password">WiFi password</label>
