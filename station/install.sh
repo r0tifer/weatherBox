@@ -20,9 +20,11 @@ BUTTON_GPIO=27   # force-hotspot button (BCM), physical pin 13
 APT_PACKAGES=(
     python3-flask python3-waitress python3-gpiozero python3-lgpio python3-pil
     python3-spidev python3-smbus2 fonts-dejavu-core i2c-tools
-    network-manager dnsmasq-base iw rfkill avahi-daemon cron curl
+    network-manager dnsmasq-base iw rfkill avahi-daemon cron curl locales
 )
 MODULES_FILE=/etc/modules-load.d/epaper_clock.conf
+LOCALE_GEN=/etc/locale.gen
+LOCALE_GEN_CMD=locale-gen
 PACKAGE=epaper_station
 
 BOOT_CHANGED=0
@@ -250,6 +252,23 @@ install_robustness_files() {
         install -m 644 "$src/deploy/watchdog.conf" /etc/systemd/system.conf.d/epaper-watchdog.conf
         systemctl daemon-reexec || true
     fi
+    configure_locale
+}
+
+configure_locale() {
+    # SSH from a Mac passes on its LANG/LC_* settings (en_US.UTF-8). Raspberry Pi OS only
+    # builds en_GB.UTF-8, so without this every login prints a wall of setlocale warnings.
+    # Only touches /etc/locale.gen and runs locale-gen when the locale is missing.
+    local line='en_US.UTF-8 UTF-8' regex='en_US\.UTF-8 UTF-8'
+    [ -f "$LOCALE_GEN" ] || return 0
+    grep -q "^$regex" "$LOCALE_GEN" && return 0
+    say "Adding the en_US.UTF-8 locale for SSH logins"
+    if grep -q "^# *$regex" "$LOCALE_GEN"; then
+        sed -i "s/^# *\($regex\)/\1/" "$LOCALE_GEN"
+    else
+        echo "$line" >> "$LOCALE_GEN"
+    fi
+    "$LOCALE_GEN_CMD" >/dev/null || warn "locale-gen failed; SSH logins may show locale warnings."
 }
 
 # ---------------------------------------------------------------------------------------------
