@@ -285,5 +285,44 @@ class InstallAppTest(unittest.TestCase):
             self.assertIn('$src/deploy/' + name, installer)
 
 
+class ConfigureLocaleTest(unittest.TestCase):
+    # SSH from a Mac sends en_US.UTF-8; the installer makes sure the Pi has it
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.gen = os.path.join(self.tmp.name, 'locale.gen')
+        self.ran = os.path.join(self.tmp.name, 'ran')
+
+    def run_step(self, content):
+        with open(self.gen, 'w') as out_file:
+            out_file.write(content)
+        script = ('source "$1"; LOCALE_GEN="$2"; LOCALE_GEN_CMD=fake_gen\n'
+                  'RAN="$3"; fake_gen() { echo x >> "$RAN"; }; configure_locale')
+        subprocess.run(['bash', '-c', script, 'test', INSTALL_SH, self.gen, self.ran], check=True,
+                       stdout=subprocess.DEVNULL)
+        with open(self.gen) as in_file:
+            result = in_file.read()
+        runs = 0
+        if os.path.exists(self.ran):
+            with open(self.ran) as in_file:
+                runs = len(in_file.readlines())
+        return result, runs
+
+    def test_uncomments_commented_locale(self):
+        result, runs = self.run_step('# en_US ISO-8859-1\n# en_US.UTF-8 UTF-8\nen_GB.UTF-8 UTF-8\n')
+        self.assertEqual(result, '# en_US ISO-8859-1\nen_US.UTF-8 UTF-8\nen_GB.UTF-8 UTF-8\n')
+        self.assertEqual(runs, 1)
+
+    def test_adds_missing_locale(self):
+        result, runs = self.run_step('en_GB.UTF-8 UTF-8\n')
+        self.assertEqual(result, 'en_GB.UTF-8 UTF-8\nen_US.UTF-8 UTF-8\n')
+        self.assertEqual(runs, 1)
+
+    def test_second_run_changes_nothing(self):
+        result, runs = self.run_step('en_US.UTF-8 UTF-8\n')
+        self.assertEqual(result, 'en_US.UTF-8 UTF-8\n')
+        self.assertEqual(runs, 0)
+
+
 if __name__ == '__main__':
     unittest.main()
