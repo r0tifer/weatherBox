@@ -328,6 +328,15 @@ def create_app(monitor, render, net=netctl, settings_mod=settings, state_mod=run
                                         'then restarting. In about two minutes it starts its WiFi '
                                         'setup hotspot, and the screen shows how to join it. Log '
                                         'in with the hotspot password.')
+        elif name == 'gift':
+            threading.Timer(2, actions.get_ready_to_gift,
+                            [request.form.get('note', '')]).start()
+            return render_template('message.html', title='Getting ready to gift',
+                                   text='The station is forgetting its WiFi networks and '
+                                        'settings, then shutting down. Once the screen says '
+                                        '"Hello!", wait 20 seconds, then unplug it and wrap it. '
+                                        'When it is plugged in again, it starts its WiFi setup '
+                                        'hotspot.')
         else:
             abort(400)
         return redirect(url_for('status'))

@@ -3,7 +3,7 @@ import unittest
 from unittest import mock
 
 from tests.helpers import TempStationTest
-from epaper_station import buttons, netctl, runtime_state, settings
+from epaper_station import buttons, netctl, runtime_state, settings, station_actions
 from epaper_station.station_actions import StationActions
 
 
@@ -178,6 +178,22 @@ class StationActionsTest(TempStationTest):
         for key in ('hotspot_ssid', 'hotspot_psk', 'secret_key', 'rotate_180'):
             self.assertEqual(after[key], before[key], key)
         self.assertEqual(sorted(os.listdir(self.cache)), ['keep.json'])
+
+    def test_get_ready_to_gift(self):
+        settings.save(place_name='Wasilla, Alaska, US', latitude=61.58, rotate_180=True)
+        open(os.path.join(self.cache, 'last_weather.json'), 'w').close()
+        self.actions.get_ready_to_gift('  Merry Christmas, Dad!  ')
+        # Resets like a factory reset, then draws the welcome screen and powers off
+        self.assertEqual(self.notices, ['welcome'])
+        self.assertEqual(runtime_state.read()['gift_note'], 'Merry Christmas, Dad!')
+        self.assertEqual(self.net.calls, ['forget', 'shutdown'])
+        self.assertIsNone(settings.load()['latitude'])
+        self.assertTrue(settings.load()['rotate_180'])
+        self.assertEqual(os.listdir(self.cache), [])
+
+    def test_gift_note_is_cut_to_one_line(self):
+        self.actions.get_ready_to_gift('x' * 200 + '\nsecond line')
+        self.assertEqual(runtime_state.read()['gift_note'], 'x' * station_actions.GIFT_NOTE_MAX)
 
 
 class ForgetNetworksTest(unittest.TestCase):

@@ -17,7 +17,7 @@ import time
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import display, extras, geocode, icons, netctl, runtime_state, settings, trends, weather as weather_source
+from . import display, extras, geocode, icons, netctl, runtime_state, settings, trends, welcome, weather as weather_source
 
 CACHE_DIR = '/var/lib/epaper_clock'
 FONT_DIR = '/usr/share/fonts/truetype/dejavu'
@@ -474,8 +474,12 @@ NOTICES = {
 }
 
 
-def build_notice(kind):
-    # Full screen notice for shutting down or a factory reset; e-paper keeps it with no power
+def build_notice(kind, state=None):
+    # Full screen notice for shutting down, a factory reset or a station packed as a gift;
+    # e-paper keeps it with no power
+    if kind == 'welcome':
+        return welcome.build(SCREEN_WIDTH, SCREEN_HEIGHT, font, fit,
+                             (state or {}).get('gift_note', ''))
     title, paragraphs = NOTICES[kind]
     image = Image.new('1', (SCREEN_WIDTH, SCREEN_HEIGHT), WHITE)
     draw = ImageDraw.Draw(image)
@@ -500,8 +504,8 @@ def show(image, screen_mode, cfg):
 def render():
     cfg = settings.load()
     state = runtime_state.read()
-    if state['notice'] in NOTICES:
-        image = build_notice(state['notice'])
+    if state['notice'] in NOTICES or state['notice'] == 'welcome':
+        image = build_notice(state['notice'], state)
         try:
             show(image, 'notice-' + state['notice'], cfg)
         except Exception:
