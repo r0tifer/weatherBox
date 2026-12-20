@@ -39,8 +39,19 @@ def bitmap(draw, rows, x, y, px):
                                 y + (r + 1) * px - 1), fill=BLACK)
 
 
+def outline(rows):
+    # Keep only the edge pixels of a bitmap: those with an empty neighbour or on its border
+    def filled(r, c):
+        return 0 <= r < len(rows) and 0 <= c < len(rows[r]) and rows[r][c] == '#'
+    return [''.join('#' if filled(r, c) and not all(filled(r + dr, c + dc) for dr, dc in
+                                                   ((-1, 0), (1, 0), (0, -1), (0, 1)))
+                    else '.' for c in range(len(row)))
+            for r, row in enumerate(rows)]
+
+
 def draw_cloud(draw, x, y, px=15, digit_px=9):
-    bitmap(draw, CLOUD, x, y, px)
+    # Drawn as an outline, so the cloud doesn't read as a solid black blob
+    bitmap(draw, outline(CLOUD), x, y, px)
     centre = x + len(CLOUD[0]) * px // 2
     for column, row, digit in RAIN:
         bitmap(draw, DIGITS[digit], int(centre + column * px * 0.95 - 1.5 * digit_px),

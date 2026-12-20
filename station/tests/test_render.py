@@ -136,6 +136,11 @@ class RenderTest(TempStationTest):
         self.assertIn('Merry Christmas, Dad! Love, Mike', text)
         self.assertNotIn('The card in the box shows you how.', text)
 
+    def test_welcome_cloud_is_an_outline(self):
+        from epaper_station import welcome
+        self.assertEqual(welcome.outline(['###', '###', '###']), ['###', '#.#', '###'])
+        self.assertEqual(welcome.outline(welcome.CLOUD)[5], '#..................#')
+
     def test_clock_format_follows_units(self):
         moment = datetime.datetime(2026, 12, 24, 7, 5)
         self.assertEqual(w.clock_text(moment, 'imperial'), '7:05 AM')

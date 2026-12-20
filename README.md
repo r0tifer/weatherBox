@@ -145,7 +145,7 @@ and, with no network, starts its setup hotspot about 90 seconds later. **Factory
 the Status page does the same. An Ethernet cable keeps the hotspot off, so unplug it first.
 
 **Get ready to gift.** The Status page's **Get ready to gift** does the same reset, then
-draws a welcome screen ("Hello! I'm your weatherBox." with the case's pixel cloud and three
+draws a welcome screen ("Hello! I'm your weatherBox." with an outline of the case's pixel cloud and three
 setup steps) and shuts down instead of restarting. E-paper keeps the picture with no power,
 so the station can be unplugged and wrapped. An optional note (up to 80 characters, e.g.
 "Merry Christmas! Love, Mike") replaces the screen's bottom line. Plugged in again, the
