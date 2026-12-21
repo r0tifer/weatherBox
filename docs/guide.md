@@ -27,7 +27,7 @@ NetworkManager). The Pi 3B's WiFi is 2.4 GHz only, so with a Pi 3B the home rout
 - [Troubleshooting](#troubleshooting)
 - [Project layout](#project-layout)
 - [Development](#development)
-- [Hardware acceptance (pending)](#hardware-acceptance-pending)
+- [Tested on hardware](#tested-on-hardware)
 
 ## Parts
 
@@ -489,15 +489,27 @@ python3 -m pip install -r requirements-dev.txt   # Flask and Pillow
 python3 -m unittest discover -s tests -t .
 ```
 
-## Hardware acceptance (pending)
+## Tested on hardware
 
-Phase 0 and Phase 2 in [roadmap.md](roadmap.md) list the full checks. In short, on the Pi:
+The gift station (a Pi 4 in the picture-frame case) and an earlier Pi 3B bench build have been
+through these checks on real hardware. Phase 0 and Phase 2 in [roadmap.md](roadmap.md) list
+the full plan.
 
-- [ ] Fresh install with `--reboot`: the screen draws, and the summary lists BMP280 and SCD41.
-- [ ] For an hour the clock changes every minute without flashing, and a full refresh runs on the hour.
-- [ ] Hotspot, joining WiFi, a wrong password and the router turned off all behave as in [WiFi hotspot](#wifi-hotspot).
-- [ ] In the closed box after 2 hours, temperature and humidity match a reference thermometer and hygrometer.
-- [ ] Disconnect internet: the screen keeps the last weather with "Weather as of".
-- [ ] Run the install command again: settings are kept and no boot changes are made.
+- [x] Install on a fresh Pi: the screen draws, and both sensors are found (`62` SCD41, `77` BMP280).
+- [x] A week running in the closed case: the clock redraws every minute without flashing, no
+      crashes or reboots, no undervoltage or throttling, CPU at 56 to 58 °C.
+- [x] With no saved WiFi it starts the hotspot; joining the home network from a phone through the
+      setup page works.
+- [x] Router off: the hotspot starts after 5 minutes, and the station rejoins the home WiFi by
+      itself when the network comes back. It also comes back on its own after the power is pulled.
+- [x] Every button hold: address, WiFi setup, shutdown and factory reset with its confirm press.
+- [x] Automatic updates: a development build updated itself to v1.0.0, and v1.0.0 to v1.0.1.
+- [x] Remote help over Tailscale, including Tailscale SSH.
 
-These checks have not been run on real hardware yet; the unit tests use fakes.
+Still to confirm on hardware:
+
+- [ ] The nightly update timer installing a release unattended between 3 and 5 AM.
+- [ ] A wrong WiFi password in the setup page: the hotspot comes back and the page says what went wrong.
+- [ ] Internet down: the screen keeps the last weather with "Weather as of".
+- [ ] Indoor temperature and humidity in the closed case against a reference thermometer and hygrometer.
+- [ ] Running the install command again keeps the settings and makes no boot changes.
