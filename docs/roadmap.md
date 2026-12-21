@@ -201,7 +201,7 @@ the bench spike and the on-Pi checks below pass.
   | Sensors | SCL     | Yellow | 5 (GPIO 3)                |
   | Button  |         |        | 13 (GPIO 27) and 14 (GND) |
 
-  Wire colors match the bench build (README has the full tables). The display's RST uses
+  Wire colors match the bench build (docs/guide.md has the full tables). The display's RST uses
   GPIO 17, so **the button moves to GPIO 27**.
 - The SCD41 board (ACEIRMC, 4-pin header: GND, VDD, SCL, SDA) has no regulator and its
   10k pull-ups go to VDD, so power it from **3.3V only**. At 5V it would pull the Pi's SDA/SCL

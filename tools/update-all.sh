@@ -1,6 +1,6 @@
 #!/bin/bash
 # Tells every station to install the latest release now, instead of waiting for the night.
-# Runs on your own computer and reaches the stations over Tailscale SSH (see README, "Remote help").
+# Runs on your own computer and reaches the stations over Tailscale SSH (see docs/guide.md, "Remote help").
 #
 #   tools/update-all.sh                  every online station in your tailnet named weatherbox*
 #   tools/update-all.sh host1 host2      only these stations
