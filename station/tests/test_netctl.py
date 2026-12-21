@@ -75,6 +75,57 @@ class ParsingTest(unittest.TestCase):
                 {'name': 'Cabin', 'priority': 0, 'active': False}])
 
 
+class ConnectSavedTest(unittest.TestCase):
+    SAVED = ('nmcli', '-t', '-f', 'NAME,TYPE,AUTOCONNECT-PRIORITY,ACTIVE')
+    SCAN = ('nmcli', '-t', '-f', 'SSID,SIGNAL,SECURITY')
+    ACTIVE = ('nmcli', '-t', '-f', 'NAME,TYPE', 'connection', 'show', '--active')
+
+    def fake(self, scan, up_ok, active):
+        answers = {
+            self.SAVED: (0, 'Cabin:802-11-wireless:10:no\nHome:802-11-wireless:0:no\n'
+                            'epaper-hotspot:802-11-wireless:0:no\n'),
+            self.SCAN: (0, scan),
+            self.ACTIVE: (0, active),
+        }
+        for name, ssid in (('Cabin', 'CabinNet'), ('Home', 'RobotHome')):
+            answers[('nmcli', '-t', '-f', '802-11-wireless.ssid,802-11-wireless.hidden',
+                     'connection', 'show', 'id', name)] = (
+                0, '802-11-wireless.ssid:{}\n802-11-wireless.hidden:no\n'.format(ssid))
+        for name in ('Cabin', 'Home'):
+            answers[('nmcli', '--wait', '45', 'connection', 'up', 'id', name)] = (
+                0 if name in up_ok else 4, '')
+        return FakeRun(answers)
+
+    def ups(self, fake):
+        return [c[-1] for c in fake.calls if c[3:5] == ['connection', 'up']]
+
+    def test_joins_saved_network_in_range_by_name(self):
+        fake = self.fake('RobotHome:60:WPA2\n', {'Home'}, 'Home:802-11-wireless\n')
+        with mock.patch.object(netctl.subprocess, 'run', fake):
+            self.assertTrue(netctl.connect_saved())
+        self.assertEqual(self.ups(fake), ['Home'])  # Cabin is out of range
+        self.assertFalse(any(c[1:3] == ['device', 'connect'] or c[3:5] == ['device', 'connect']
+                             for c in fake.calls))
+        self.assertNotIn('epaper-hotspot', self.ups(fake))
+
+    def test_nothing_in_range(self):
+        fake = self.fake('Neighbour:60:WPA2\n', set(), '')
+        with mock.patch.object(netctl.subprocess, 'run', fake):
+            self.assertFalse(netctl.connect_saved())
+        self.assertEqual(self.ups(fake), [])
+
+    def test_empty_scan_tries_every_saved_network(self):
+        fake = self.fake('', set(), '')
+        with mock.patch.object(netctl.subprocess, 'run', fake):
+            self.assertFalse(netctl.connect_saved())
+        self.assertEqual(self.ups(fake), ['Cabin', 'Home'])
+
+    def test_hotspot_coming_up_is_not_success(self):
+        fake = self.fake('RobotHome:60:WPA2\n', {'Home'}, 'epaper-hotspot:802-11-wireless\n')
+        with mock.patch.object(netctl.subprocess, 'run', fake):
+            self.assertFalse(netctl.connect_saved())
+
+
 class ValidationTest(unittest.TestCase):
     def test_rejects_bad_input(self):
         for ssid, psk, security in [('', 'password1', 'wpa-psk'), ('x' * 33, 'password1', 'wpa-psk'),
