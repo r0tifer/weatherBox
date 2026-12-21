@@ -16,7 +16,7 @@ mkdir -p "$DIST/$NAME"
 
 cp -r "$ROOT/station/install.sh" "$ROOT/station/deploy" "$ROOT/station/epaper_station" \
       "$ROOT/station/config.example.json" "$ROOT/station/personal.example.json" \
-      "$ROOT/README.md" "$DIST/$NAME/"
+      "$ROOT/README.md" "$ROOT/docs/guide.md" "$DIST/$NAME/"
 find "$DIST/$NAME" -name __pycache__ -prune -exec rm -rf {} +
 # Stamp the version into the copy only, so the working tree stays untouched
 sed -i "s/^__version__ = .*/__version__ = '$VERSION'/" "$DIST/$NAME/epaper_station/__init__.py"
