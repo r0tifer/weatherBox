@@ -338,6 +338,17 @@ class WebAppTest(TempStationTest):
             timer.assert_called_once_with(2, method)
             self.assertEqual(response.status_code, 200)
 
+    def test_get_ready_to_gift_action(self):
+        self.set_admin_password()
+        page = self.client.get('/status', environ_base=LAN_CLIENT).get_data(as_text=True)
+        self.assertIn('Get ready to gift', page)
+        with mock.patch.object(webapp.threading, 'Timer') as timer:
+            response = self.post('/action', {'name': 'gift', 'note': 'Merry Christmas!'},
+                                 form_page='/status')
+        timer.assert_called_once_with(2, self.actions.get_ready_to_gift, ['Merry Christmas!'])
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Once the screen says &#34;Hello!&#34;', response.get_data(as_text=True))
+
 
 if __name__ == '__main__':
     unittest.main()

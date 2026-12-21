@@ -144,6 +144,13 @@ hardware settings (`button_gpio`, `rotate_180`, refresh settings). The station t
 and, with no network, starts its setup hotspot about 90 seconds later. **Factory reset** on
 the Status page does the same. An Ethernet cable keeps the hotspot off, so unplug it first.
 
+**Get ready to gift.** The Status page's **Get ready to gift** does the same reset, then
+draws a welcome screen ("Hello! I'm your weatherBox." with an outline of the case's pixel cloud and three
+setup steps) and shuts down instead of restarting. E-paper keeps the picture with no power,
+so the station can be unplugged and wrapped. An optional note (up to 80 characters, e.g.
+"Merry Christmas! Love, Mike") replaces the screen's bottom line. Plugged in again, the
+station starts its setup hotspot as after any reset.
+
 Change the pin with `button_gpio` in `config.json` (it takes the GPIO number,
 not the pin number). GPIO 17, which older versions used, is now the display's RST pin, so a
 setting of 17 is moved to 27 automatically.
@@ -453,7 +460,8 @@ station/                   everything that goes on the Pi (and nothing else)
     extras.py              forecast, word/quote of the day and personal messages
     manager.py             service entry point: network monitor, sensors, button and web app
     buttons.py             button gestures (short press, 5/10/20 s holds)
-    station_actions.py     shutdown, factory reset and the address shown by the button
+    station_actions.py     shutdown, factory reset, get ready to gift, and the button's address
+    welcome.py             welcome screen shown in the box after "Get ready to gift"
     network_monitor.py     decides when to run the WiFi hotspot
     netctl.py              NetworkManager (nmcli) and system commands
     webapp.py              management web app; templates/ and static/ hold its pages

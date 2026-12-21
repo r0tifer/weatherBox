@@ -117,6 +117,30 @@ class RenderTest(TempStationTest):
         self.assertIn('Safe to unplug', self.drawn())
         self.assertEqual(self.urls, [])
 
+    def test_welcome_screen(self):
+        settings.save(rotate_180=True)
+        runtime_state.update(notice='welcome')
+        w.main()
+        image, mode = self.shown[-1]
+        self.assertEqual(mode, 'notice-welcome-rotated')
+        text = self.drawn()
+        for words in ('Hello!', 'Plug me in', 'Join my WiFi', 'Pick your town',
+                      'The card in the box shows you how.'):
+            self.assertIn(words, text)
+        self.assertEqual(self.urls, [])
+
+    def test_welcome_screen_note_replaces_the_bottom_line(self):
+        runtime_state.update(notice='welcome', gift_note='Merry Christmas, Dad! Love, Mike')
+        w.main()
+        text = self.drawn()
+        self.assertIn('Merry Christmas, Dad! Love, Mike', text)
+        self.assertNotIn('The card in the box shows you how.', text)
+
+    def test_welcome_cloud_is_an_outline(self):
+        from epaper_station import welcome
+        self.assertEqual(welcome.outline(['###', '###', '###']), ['###', '#.#', '###'])
+        self.assertEqual(welcome.outline(welcome.CLOUD)[5], '#..................#')
+
     def test_clock_format_follows_units(self):
         moment = datetime.datetime(2026, 12, 24, 7, 5)
         self.assertEqual(w.clock_text(moment, 'imperial'), '7:05 AM')

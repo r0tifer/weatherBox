@@ -17,6 +17,7 @@ RENDER_TIMEOUT = 300
 # Location-specific files that a factory reset removes (weather, IP location guess, trends)
 CACHE_DIR = '/var/lib/epaper_clock'
 RESET_CACHE_FILES = ('last_weather.json', 'ip_location.json', 'history.json')
+GIFT_NOTE_MAX = 80  # characters; the welcome screen has one line for the note
 
 log = logging.getLogger('epaper_station.actions')
 
@@ -72,6 +73,20 @@ class StationActions(object):
     def factory_reset(self):
         log.warning('Factory reset: forgetting WiFi networks and settings')
         self.show_notice('reset')
+        self.erase()
+        self.net.reboot()
+
+    def get_ready_to_gift(self, note=''):
+        # A factory reset that ends on the welcome screen and powers off instead of restarting,
+        # so the station can be unplugged and wrapped. The next boot starts the WiFi setup.
+        log.warning('Getting ready to gift: forgetting WiFi networks and settings')
+        self.erase()
+        note = ' '.join(note.split())[:GIFT_NOTE_MAX]
+        self.state.update(gift_note=note)
+        self.show_notice('welcome')
+        self.net.shutdown()
+
+    def erase(self):
         try:
             self.net.forget_all_networks()
         except Exception:
@@ -84,4 +99,3 @@ class StationActions(object):
                 pass
             except OSError as e:
                 log.warning('Could not remove %s: %s', name, e)
-        self.net.reboot()

@@ -29,4 +29,13 @@
   </form>
   {% endfor %}
 </div>
+<h2>Get ready to gift</h2>
+<form method="post" action="{{ url_for('action') }}" class="card" data-confirm="Erase the saved WiFi networks, the admin password and all settings, then show the welcome screen and shut down? The hotspot name and password stay the same." onsubmit="return confirm(this.dataset.confirm)">
+  <p>Resets the station like Factory reset, then shows a welcome screen and shuts down, ready to unplug and wrap. The screen keeps the picture with no power. When it is plugged in again, it starts its WiFi setup hotspot.</p>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="name" value="gift">
+  <label for="gift-note">Note on the screen (optional)</label>
+  <input id="gift-note" name="note" maxlength="80" placeholder="Merry Christmas! Love, Mike">
+  <button class="danger">Get ready to gift</button>
+</form>
 {% endblock %}
