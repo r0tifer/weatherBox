@@ -506,10 +506,11 @@ the full plan.
 - [x] Automatic updates: a development build updated itself to v1.0.0, then v1.0.0 to v1.0.1,
       and the nightly timer installed v1.0.2 on its own at 4:15 AM.
 - [x] Remote help over Tailscale, including Tailscale SSH.
+- [x] Indoor temperature and humidity in the closed case match a reference thermometer and
+      hygrometer.
 
 Still to confirm on hardware:
 
 - [ ] A wrong WiFi password in the setup page: the hotspot comes back and the page says what went wrong.
 - [ ] Internet down: the screen keeps the last weather with "Weather as of".
-- [ ] Indoor temperature and humidity in the closed case against a reference thermometer and hygrometer.
 - [ ] Running the install command again keeps the settings and makes no boot changes.
