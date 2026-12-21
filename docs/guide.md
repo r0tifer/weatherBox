@@ -503,12 +503,12 @@ the full plan.
 - [x] Router off: the hotspot starts after 5 minutes, and the station rejoins the home WiFi by
       itself when the network comes back. It also comes back on its own after the power is pulled.
 - [x] Every button hold: address, WiFi setup, shutdown and factory reset with its confirm press.
-- [x] Automatic updates: a development build updated itself to v1.0.0, and v1.0.0 to v1.0.1.
+- [x] Automatic updates: a development build updated itself to v1.0.0, then v1.0.0 to v1.0.1,
+      and the nightly timer installed v1.0.2 on its own at 4:15 AM.
 - [x] Remote help over Tailscale, including Tailscale SSH.
 
 Still to confirm on hardware:
 
-- [ ] The nightly update timer installing a release unattended between 3 and 5 AM.
 - [ ] A wrong WiFi password in the setup page: the hotspot comes back and the page says what went wrong.
 - [ ] Internet down: the screen keeps the last weather with "Weather as of".
 - [ ] Indoor temperature and humidity in the closed case against a reference thermometer and hygrometer.
