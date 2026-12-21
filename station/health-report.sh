@@ -81,7 +81,7 @@ report() {
     echo
     echo "Kernel trouble since $SINCE (IRQ storms, oops, watchdog, out of memory, SD card errors):"
     tail_or_none 15 journalctl -k --since "$SINCE" --no-pager -o short --case-sensitive=false \
-        --grep 'nobody cared|disabling IRQ|Oops|BUG:|call trace|watchdog|Out of memory|oom-kill|mmc0: .*(error|timeout)|I/O error|EXT4-fs (error|warning)|Read-only'
+        --grep 'nobody cared|disabling IRQ|Oops|BUG:|call trace|soft lockup|hard LOCKUP|Out of memory|oom-kill|mmc0: .*(error|timeout)|I/O error|EXT4-fs (error|warning)|Read-only'
     echo "Watchdog: $(systemctl show -p RuntimeWatchdogUSec --value) runtime, /dev/watchdog $( [ -e /dev/watchdog ] && echo present || echo MISSING)"
 
     section "Screen redraws (cron runs the render every minute)"
