@@ -66,7 +66,7 @@ report() {
     echo "CPU over 10 s (°C): ${temps[*]}"
     echo "Under-voltage / throttling messages in the kernel log since $SINCE:"
     tail_or_none 10 journalctl -k --since "$SINCE" --no-pager -o short \
-        --grep 'voltage|throttl|thermal|over-?temp'
+        --grep 'voltage|throttl|over-?temp'
 
     section "Reboots and crashes"
     echo "Boots in the journal (newest last; a boot with no clean shutdown before it was a crash or power cut):"
@@ -81,7 +81,7 @@ report() {
     echo
     echo "Kernel trouble since $SINCE (IRQ storms, oops, watchdog, out of memory, SD card errors):"
     tail_or_none 15 journalctl -k --since "$SINCE" --no-pager -o short --case-sensitive=false \
-        --grep 'nobody cared|disabling IRQ|Oops|BUG:|call trace|watchdog|Out of memory|oom-kill|mmc0|I/O error|EXT4-fs (error|warning)|Read-only'
+        --grep 'nobody cared|disabling IRQ|Oops|BUG:|call trace|watchdog|Out of memory|oom-kill|mmc0: .*(error|timeout)|I/O error|EXT4-fs (error|warning)|Read-only'
     echo "Watchdog: $(systemctl show -p RuntimeWatchdogUSec --value) runtime, /dev/watchdog $( [ -e /dev/watchdog ] && echo present || echo MISSING)"
 
     section "Screen redraws (cron runs the render every minute)"
