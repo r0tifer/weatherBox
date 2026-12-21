@@ -279,9 +279,11 @@ class InstallAppTest(unittest.TestCase):
         self.assertIn('SystemMaxUse=32M\n', journal)
         self.assertIn('wifi.powersave = 2\n', read('wifi-powersave.conf'))
         self.assertIn('RuntimeWatchdogSec=15\n', read('watchdog.conf'))
+        self.assertIn('LogRateLimitBurst=', read('tailscaled-journal.conf'))
         with open(INSTALL_SH) as in_file:
             installer = in_file.read()
-        for name in ('journald-epaper.conf', 'wifi-powersave.conf', 'watchdog.conf'):
+        for name in ('journald-epaper.conf', 'wifi-powersave.conf', 'watchdog.conf',
+                     'tailscaled-journal.conf'):
             self.assertIn('$src/deploy/' + name, installer)
 
 

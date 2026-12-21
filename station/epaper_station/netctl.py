@@ -230,10 +230,38 @@ def activate(name, timeout=45):
                 timeout=timeout + 15, check=False).returncode == 0
 
 
-def connect_saved(timeout=45):
-    # Let NetworkManager pick the best saved network that is in range
-    return _run(['nmcli', '--wait', str(timeout), 'device', 'connect', wifi_device()],
-                timeout=timeout + 15, check=False).returncode == 0 and wifi_connected()
+def _saved_ssid(name):
+    # (ssid, hidden) of a saved WiFi connection; ssid is None when nmcli can't say
+    rows = _terse_rows('-f', '802-11-wireless.ssid,802-11-wireless.hidden', 'connection', 'show',
+                       'id', name)
+    values = {}
+    for row in rows:
+        if len(row) >= 2:
+            values[row[0]] = row[1]
+    return values.get('802-11-wireless.ssid') or None, values.get('802-11-wireless.hidden') == 'yes'
+
+
+def connect_saved(timeout=45, visible=None):
+    """Join the best saved network that is in range; True once WiFi is connected.
+
+    Each saved network is brought up by name. "nmcli device connect" is not used: it treats
+    the hotspot as an available connection (an access point needs no network in range), so
+    after a WiFi outage it just restarted the hotspot and the station never rejoined."""
+    if visible is None:
+        try:
+            visible = {n['ssid'] for n in scan(rescan=True)}
+        except NetError:
+            visible = set()
+    for network in saved_networks():
+        try:
+            ssid, hidden = _saved_ssid(network['name'])
+        except NetError:
+            ssid, hidden = None, False
+        if visible and ssid is not None and ssid not in visible and not hidden:
+            continue  # out of range; with an empty or failed scan every network is tried
+        if activate(network['name'], timeout) and wifi_connected():
+            return True
+    return False
 
 
 # ---------------------------------------------------------------------------------------------

@@ -236,7 +236,8 @@ install_system_files() {
 }
 
 install_robustness_files() {
-    # Capped log kept across reboots, WiFi power saving off, and the hardware watchdog
+    # Capped log kept across reboots (with tailscaled's chatter limited), WiFi power saving off,
+    # and the hardware watchdog
     local src=$1
     mkdir -p /etc/systemd/journald.conf.d /etc/NetworkManager/conf.d /etc/systemd/system.conf.d
     if ! cmp -s "$src/deploy/journald-epaper.conf" /etc/systemd/journald.conf.d/60-epaper.conf; then
@@ -251,6 +252,12 @@ install_robustness_files() {
     if ! cmp -s "$src/deploy/watchdog.conf" /etc/systemd/system.conf.d/epaper-watchdog.conf; then
         install -m 644 "$src/deploy/watchdog.conf" /etc/systemd/system.conf.d/epaper-watchdog.conf
         systemctl daemon-reexec || true
+    fi
+    mkdir -p /etc/systemd/system/tailscaled.service.d
+    if ! cmp -s "$src/deploy/tailscaled-journal.conf" /etc/systemd/system/tailscaled.service.d/epaper-journal.conf; then
+        install -m 644 "$src/deploy/tailscaled-journal.conf" /etc/systemd/system/tailscaled.service.d/epaper-journal.conf
+        # The limit applies from tailscaled's next start; restarting it here would drop an SSH session
+        systemctl daemon-reload || true
     fi
     configure_locale
 }

@@ -420,6 +420,7 @@ commercial use.
 
 | Command | What it shows / does |
 |---------|----------------------|
+| `sudo station/health-report.sh` | a read-only health report for the last 7 days (power and heat, reboots, missed redraws, errors, WiFi drops, sensors, SD card); saved to `/tmp/weatherbox-health.txt` |
 | `sudo systemctl status epaper-station` | service state |
 | `sudo journalctl -u epaper-station -f` | network monitor, sensor and web app log |
 | `sudo journalctl -t epaper-render` | the once-a-minute screen redraw's log (weather and display errors) |
@@ -447,6 +448,7 @@ e-paper panel stayed busy" and the next update is a full refresh.
 station/                   everything that goes on the Pi (and nothing else)
   get.sh                   one-line installer: downloads a release and runs install.sh
   install.sh               installs or updates the station (see Install)
+  health-report.sh         read-only health report to paste when asking for help
   config.example.json      settings format; the real config.json is created on install
   personal.example.json    dated personal messages for the message box
   epaper_station/          the Python package, run as python3 -m epaper_station.<module>
